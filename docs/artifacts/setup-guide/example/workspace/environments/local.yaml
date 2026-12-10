@@ -3,22 +3,16 @@ production: false
 allowed_hosts: [localhost, 127.0.0.1]   # every target host must match, or the run is refused
 allow_truncate: true
 
-connections:
+connections: # make:connector adds each connection here
   crm.db:
-    url: '${CRM_DATABASE_URL}'
-
+    url: '${CRM_DB_URL}'
   catalog.api:
     base_uri: '${CATALOG_API_URL}'
-    auth:
-      type: api_key
-      header: X-Api-Key                 # the default; change it if your API uses another header
-      key: '${CATALOG_API_KEY}'
-
+    auth: { type: api_key, header: X-Api-Key, key: '${CATALOG_API_KEY}' }
   orders.api:
     base_uri: '${ORDERS_API_URL}'
     auth:
       type: client_credentials
-      token_endpoint: '${ORDERS_TOKEN_URL}'   # or issuer: https://sso.example.com/realms/acme (OIDC discovery)
-      client_id: '${ORDERS_CLIENT_ID}'
-      client_secret: '${ORDERS_CLIENT_SECRET}'
-      # scope: orders:write
+      token_endpoint: '${ORDERS_API_TOKEN_ENDPOINT}'   # or issuer: <url>, to use OIDC discovery
+      client_id: '${ORDERS_API_CLIENT_ID}'
+      client_secret: '${ORDERS_API_CLIENT_SECRET}'
