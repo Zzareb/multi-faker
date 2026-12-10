@@ -15,8 +15,6 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  */
 final class AuthenticatorFactory
 {
-    public const array TYPES = ['none', 'bearer', 'api_key', 'client_credentials', 'password', 'token_exchange'];
-
     /**
      * @param array<string, mixed> $config
      */
@@ -24,7 +22,7 @@ final class AuthenticatorFactory
     {
         $resolver = new OptionsResolver();
         $resolver
-            ->define('type')->default('none')->allowedValues(...self::TYPES)
+            ->define('type')->default(AuthType::None->value)->allowedValues(...array_column(AuthType::cases(), 'value'))
             // bearer / api_key
             ->define('token')->default(null)->allowedTypes('null', 'string')
             ->define('header')->default('X-Api-Key')->allowedTypes('string')

@@ -31,6 +31,9 @@ final class WorkspaceLoader
     /** Keys of an entity mapping handled by the engine; every other key is a handler option. */
     private const array ENTITY_KEYS = ['identifier', 'natural_key', 'mode', 'steps'];
 
+    /** Names of apps, connections and entities. */
+    public const string NAME_PATTERN = '/^[A-Za-z][A-Za-z0-9_]*$/';
+
     /** @var array<string, AppDefinition>|null */
     private ?array $apps = null;
 
@@ -287,7 +290,7 @@ final class WorkspaceLoader
 
     private function assertName(string $name, string $kind, string $file): void
     {
-        if (1 !== preg_match('/^[A-Za-z][A-Za-z0-9_]*$/', $name)) {
+        if (1 !== preg_match(self::NAME_PATTERN, $name)) {
             throw new ConfigurationException(\sprintf('%s: invalid %s name "%s" (letters, digits and "_" only, starting with a letter).', $file, $kind, $name));
         }
     }
