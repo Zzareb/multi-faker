@@ -1,0 +1,19 @@
+# Orders: a REST API behind OAuth2 client credentials.
+description: Order management (REST, OAuth2 client credentials)
+
+connections:
+  api:
+    type: rest
+
+entities:
+  order:
+    natural_key: [reference]
+    connection: api
+    endpoint: /orders
+    # The API answers 201 with an empty body and "Location: /orders/api/orders/ord_0007".
+    identifier_path: 'header:Location | basename'
+    lookup:
+      endpoint: '/orders?reference={reference}'
+      items_path: '$[*]'
+    delete:
+      endpoint: '/orders/{id}'

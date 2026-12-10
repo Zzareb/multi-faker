@@ -1,0 +1,9 @@
+description: Customers in the CRM, products in the catalog, orders that reference both.
+seed: 42                    # same seed => same data on every run
+locale: fr_FR               # Faker locale for names, addresses...
+fixtures:
+  - fixtures/shop/*.yaml
+parameters:
+  customers: 20             # override with --param customers=500
+mode: insert
+truncate: [crm.customer]    # empty the CRM table first (APIs cannot be truncated)

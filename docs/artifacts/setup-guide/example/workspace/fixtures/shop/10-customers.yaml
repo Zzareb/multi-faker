@@ -1,0 +1,7 @@
+crm.customer:
+  customer_{1..%customers%}:
+    email: '<unique().safeEmail()>'
+    firstName: '<firstName()>'
+    lastName: '<lastName()>'
+    city: '<city()>'
+    created_at: '<dateTimeBetween("-1 year")>'

@@ -1,0 +1,5 @@
+catalog.product:
+  product_{1..5}:
+    sku: 'SKU-{current}'
+    name: '<randomElement(["Oak", "Walnut", "Steel", "Linen"])> <randomElement(["chair", "desk", "lamp", "shelf"])>'
+    price: '<randomFloat(2, 20, 400)>'
