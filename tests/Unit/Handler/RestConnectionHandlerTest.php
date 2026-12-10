@@ -110,7 +110,7 @@ final class RestConnectionHandlerTest extends TestCase
 
         $handler = new HandlerRegistry([new RestHandlerFactory($client)])->connect(new ConnectionDefinition('iam', 'api', 'rest', [
             'base_uri' => 'https://gateway.test',
-            'headers' => ['x-kong-auth' => 'm2m', 'user-agent' => 'multi-faker'],
+            'headers' => ['x-custom-header' => 'custom-value', 'user-agent' => 'multi-faker'],
             'connect_timeout' => 3,
             'auth' => [
                 'type' => 'password', 'issuer' => 'https://okta.test/oauth2/default', 'client_id' => 'app', 'client_secret' => 'secret',
@@ -126,7 +126,7 @@ final class RestConnectionHandlerTest extends TestCase
 
         $create = $requests['https://gateway.test/admin/users'];
         self::assertIsArray($create['headers']);
-        foreach (['x-kong-auth: m2m', 'user-agent: multi-faker', 'Authorization: Bearer okta-token'] as $header) {
+        foreach (['x-custom-header: custom-value', 'user-agent: multi-faker', 'Authorization: Bearer okta-token'] as $header) {
             self::assertContains($header, $create['headers']);
         }
         self::assertSame(3.0, $create['max_connect_duration']);

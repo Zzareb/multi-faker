@@ -758,7 +758,7 @@ bin/console messenger:consume async    # in a second terminal</pre></div>
   <section class="plate" id="okta">
    <div>
     <h2>Another OAuth2 client: Okta password grant behind a gateway</h2>
-    <p>Any OAuth2 or OpenID Connect client is one of the generic <code>auth</code> types: no provider needs its own type. Here is a client as another application configures it with Guzzle: an Okta token from the password grant, sent to an API behind a Kong gateway that wants its own headers, with a connect timeout and retries.</p>
+    <p>Any OAuth2 or OpenID Connect client is one of the generic <code>auth</code> types: no provider needs its own type. Here is a client as another application configures it with Guzzle: an Okta token from the password grant, sent to an API behind a gateway that wants its own headers, with a connect timeout and retries.</p>
     <div class="scroll"><table class="stack">
      <thead><tr><th>In the Guzzle client</th><th>In the environment</th></tr></thead>
      <tbody>
@@ -766,7 +766,7 @@ bin/console messenger:consume async    # in a second terminal</pre></div>
       <tr><td data-l="In the Guzzle client">Okta authorization server</td><td data-l="In the environment"><code>issuer</code>: the token endpoint comes from its OIDC discovery document</td></tr>
       <tr><td data-l="In the Guzzle client">Client credentials in an <code>Authorization: Basic</code> header</td><td data-l="In the environment"><code>client_auth: basic</code> (the default, <code>post</code>, sends them as form fields)</td></tr>
       <tr><td data-l="In the Guzzle client">Scope</td><td data-l="In the environment"><code>scope: openid</code></td></tr>
-      <tr><td data-l="In the Guzzle client"><code>$defaultHeaders</code>: <code>x-kong-auth</code>, <code>user-agent</code>…</td><td data-l="In the environment"><code>headers</code>, sent with every request</td></tr>
+      <tr><td data-l="In the Guzzle client"><code>$defaultHeaders</code>: <code>x-custom-header</code>, <code>user-agent</code>…</td><td data-l="In the environment"><code>headers</code>, sent with every request</td></tr>
       <tr><td data-l="In the Guzzle client"><code>timeout</code>, <code>connect_timeout</code></td><td data-l="In the environment"><code>timeout</code> (default 30), <code>connect_timeout</code> (seconds for DNS, TCP and TLS)</td></tr>
       <tr><td data-l="In the Guzzle client">Retries of idempotent requests</td><td data-l="In the environment"><code>retries</code>: GET, HEAD, OPTIONS, PUT and DELETE after a network error or HTTP 502, 503, 504. A POST is never sent twice.</td></tr>
       <tr><td data-l="In the Guzzle client">Token kept between calls</td><td data-l="In the environment">Always on: see the token cache below</td></tr>
@@ -799,7 +799,7 @@ bin/console messenger:consume async    # in a second terminal</pre></div>
   [5] token_exchange
  &gt; password
  Header sent with every request, as "Name: value" (empty to finish):
- &gt; x-kong-auth: m2m
+ &gt; x-custom-header: custom-value
  Header sent with every request, as "Name: value" (empty to finish):
  &gt; user-agent: acme-fixtures
  Header sent with every request, as "Name: value" (empty to finish):
@@ -835,7 +835,7 @@ INVOICES_API_PASSWORD=
  Until they are set, the environments that read them cannot be used.</pre></div>
     <div class="code"><div class="file"><span>environments/local.yaml, the entry make:connector added</span><button class="copy" type="button">Copy</button></div><pre>  invoices.api:
     base_uri: '${INVOICES_API_URL}'
-    headers: { x-kong-auth: m2m, user-agent: acme-fixtures }
+    headers: { x-custom-header: custom-value, user-agent: acme-fixtures }
     auth:
       type: password
       issuer: '${INVOICES_API_ISSUER}'
@@ -849,7 +849,7 @@ INVOICES_API_PASSWORD=
     base_uri: '${INVOICES_API_URL}'
     connect_timeout: 3      # seconds for DNS, TCP and TLS
     retries: 2              # GET, HEAD, OPTIONS, PUT, DELETE after a network error or HTTP 502, 503, 504
-    headers: { x-kong-auth: m2m, user-agent: acme-fixtures }
+    headers: { x-custom-header: custom-value, user-agent: acme-fixtures }
     auth:
       type: password
       issuer: '${INVOICES_API_ISSUER}'
@@ -861,7 +861,7 @@ INVOICES_API_PASSWORD=
       client_auth: basic</pre></div>
     <div class="term"><div class="file"><span>The same, without questions</span><button class="copy" type="button">Copy</button></div><pre>bin/console make:connector invoices rest --entity=invoice \
   --auth=password --issuer --scope=openid --client-auth=basic \
-  --header='x-kong-auth: m2m' --header='user-agent: acme-fixtures' \
+  --header='x-custom-header: custom-value' --header='user-agent: acme-fixtures' \
   --no-interaction</pre></div>
    </div>
   </section>

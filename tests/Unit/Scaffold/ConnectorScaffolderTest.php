@@ -81,12 +81,12 @@ final class ConnectorScaffolderTest extends TestCase
     public function testAnOidcPasswordClientWithDiscoveryScopeBasicAuthAndHeaders(): void
     {
         $connector = new Connector('orders', 'api', ConnectorType::Rest, AuthType::Password,
-            headers: ['x-kong-auth' => 'm2m', 'user-agent' => 'multi-faker'], issuer: true, scope: 'openid', clientAuth: 'basic');
+            headers: ['x-custom-header' => 'custom-value', 'user-agent' => 'multi-faker'], issuer: true, scope: 'openid', clientAuth: 'basic');
 
         self::assertSame(<<<'YAML'
               orders.api:
                 base_uri: '${ORDERS_API_URL}'
-                headers: { x-kong-auth: m2m, user-agent: multi-faker }
+                headers: { x-custom-header: custom-value, user-agent: multi-faker }
                 auth:
                   type: password
                   issuer: '${ORDERS_API_ISSUER}'

@@ -64,7 +64,7 @@ header:
 
 ```sh
 bin/console make:connector orders rest --auth=password --issuer --scope=openid --client-auth=basic \
-  --header='x-kong-auth: m2m' --entity=order --no-interaction
+  --header='x-custom-header: custom-value' --entity=order --no-interaction
 ```
 
 The command refuses an app that already exists.

@@ -68,7 +68,7 @@ final class MakeConnectorCommandTest extends TestCase
         ]];
         yield 'okta password client behind a gateway' => [[
             'app' => 'orders', 'type' => 'rest', '--auth' => 'password', '--issuer' => true, '--scope' => 'openid', '--client-auth' => 'basic',
-            '--header' => ['x-kong-auth: m2m', 'user-agent: multi-faker'], '--entity' => ['order'],
+            '--header' => ['x-custom-header: custom-value', 'user-agent: multi-faker'], '--entity' => ['order'],
         ], 'orders.api', [
             'ORDERS_API_URL' => 'https://gateway.test/orders', 'ORDERS_API_ISSUER' => 'https://okta.test/oauth2/default', 'ORDERS_API_CLIENT_ID' => 'id', 'ORDERS_API_CLIENT_SECRET' => 'secret', 'ORDERS_API_USERNAME' => 'user', 'ORDERS_API_PASSWORD' => 'password',
         ]];
@@ -139,14 +139,14 @@ final class MakeConnectorCommandTest extends TestCase
     public function testAsksForTheHeadersAndTheOauth2Options(): void
     {
         $tester = $this->tester();
-        $tester->setInputs(['orders', 'rest', '', 'password', 'x-kong-auth: m2m', 'user-agent: multi-faker', '', 'yes', 'openid', 'basic', 'order', 'local']);
+        $tester->setInputs(['orders', 'rest', '', 'password', 'x-custom-header: custom-value', 'user-agent: multi-faker', '', 'yes', 'openid', 'basic', 'order', 'local']);
         $tester->execute([]);
 
         $tester->assertCommandIsSuccessful();
         self::assertStringContainsString(<<<'YAML'
               orders.api:
                 base_uri: '${ORDERS_API_URL}'
-                headers: { x-kong-auth: m2m, user-agent: multi-faker }
+                headers: { x-custom-header: custom-value, user-agent: multi-faker }
                 auth:
                   type: password
                   issuer: '${ORDERS_API_ISSUER}'
@@ -158,8 +158,8 @@ final class MakeConnectorCommandTest extends TestCase
     {
         $tester = $this->tester();
 
-        self::assertSame(Command::INVALID, $tester->execute(['app' => 'orders', 'type' => 'rest', '--header' => ['x-kong-auth m2m']], ['interactive' => false]));
-        self::assertStringContainsString('Invalid header "x-kong-auth m2m"', $tester->getDisplay());
+        self::assertSame(Command::INVALID, $tester->execute(['app' => 'orders', 'type' => 'rest', '--header' => ['x-custom-header custom-value']], ['interactive' => false]));
+        self::assertStringContainsString('Invalid header "x-custom-header custom-value"', $tester->getDisplay());
     }
 
     public function testWritesNothingWhenTheAppExistsOrTheEnvironmentIsUnknown(): void
