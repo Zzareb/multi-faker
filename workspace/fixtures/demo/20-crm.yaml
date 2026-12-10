@@ -1,0 +1,62 @@
+# Self-referencing tree: parents are written in an earlier wave than their children.
+crm.category:
+  root:
+    code: ROOT
+    label: All customers
+    parent_id: null
+  smb:
+    code: SMB
+    label: Small business
+    parent_id: '@crm.category.root'
+  enterprise:
+    code: ENT
+    label: Enterprise
+    parent_id: '@crm.category.root'
+  enterprise_eu:
+    code: ENT-EU
+    label: Enterprise (EU)
+    parent_id: '@crm.category.enterprise'
+
+# Fixtures whose key ends with "(template)" are not loaded: others copy their fields with "(extends name)".
+crm.customer:
+  customer (template):
+    company: '<company()>'
+    category_id: '@crm.category.smb'
+    # Another random customer: only known once every customer is written, so the field is
+    # written as null, then updated at the end of the run.
+    referred_by_id: !deferred '@crm.customer.*'
+  acme:
+    email: contact@acme.test
+    company: ACME Corp
+    category_id: '@crm.category.enterprise_eu'
+    portal_user_id: '@iam.user.portal_1'
+    referred_by_id: null
+    created_at: '<dateTimeBetween("-2 years", "-1 year")>'
+  # %customers% is a scenario parameter: mf:load demo --param customers=500
+  customer_{1..%customers%} (extends customer):
+    email: '<unique().companyEmail()>'
+    # The id Keycloak generated for portal user N (customers 11..50 get a random one).
+    portal_user_id: '=current() <= 10 ? ref("iam.user", "portal_" ~ current()).id : ref("iam.user", "portal_*").id'
+    created_at: '<dateTimeBetween("-1 year")>'
+
+crm.contact:
+  acme_ceo:
+    customer_id: '@crm.customer.acme'
+    name: Wile E. Coyote
+    # Inside a string, read another fixture's field with ref() in an expression.
+    email: 'ceo.<ref("crm.customer", "acme").email>'
+    role: CEO
+  contact_{1..100}:
+    customer_id: '@crm.customer.customer_*'
+    name: '<name()>'
+    email: '<safeEmail()>'
+    role: '<randomElement(["CEO", "CFO", "Buyer", "Accountant"])>'
+
+# Two steps: a Keycloak user, then the CRM row holding its Keycloak id.
+crm.agent:
+  agent_{1..3}:
+    username: 'agent{current}'
+    email: 'agent{current}@demo.test'
+    firstName: '<firstName()>'
+    lastName: '<lastName()>'
+    enabled: true

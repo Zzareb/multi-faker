@@ -1,0 +1,8 @@
+CREATE TABLE customer (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email VARCHAR(180) NOT NULL UNIQUE,
+    first_name VARCHAR(100) NOT NULL,
+    last_name VARCHAR(100) NOT NULL,
+    city VARCHAR(100),
+    created_at DATETIME NOT NULL
+);

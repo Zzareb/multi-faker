@@ -1,0 +1,46 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ name }} · multi-faker{% endblock %}
+
+{% block body %}
+    <h1>Scenario <code>{{ name }}</code></h1>
+
+    <form class="inline" method="get">
+        <label>Target
+            <select name="target" onchange="this.form.submit()">
+                {% for env in environments %}<option {{ env == target ? 'selected' }}>{{ env }}</option>{% endfor %}
+            </select>
+        </label>
+    </form>
+
+    {% if error %}
+        <div class="flash error">{{ error }}</div>
+    {% else %}
+        {% if run.scenario.description %}<p>{{ run.scenario.description }}</p>{% endif %}
+        <p class="muted">{{ run.plan.count }} fixtures · seed {{ run.seed }} · batches of {{ run.batchSize }}</p>
+
+        <table>
+            <thead><tr><th>#</th><th>Entity</th><th>Fixtures</th><th>Mode</th><th>Connections</th><th>Depends on</th></tr></thead>
+            <tbody>
+            {% for entity in run.plan.entities %}
+                <tr>
+                    <td>{{ loop.index }}</td>
+                    <td><code>{{ entity.entity }}</code></td>
+                    <td>{{ entity.count }}</td>
+                    <td>{{ run.mode(entity.mapping).value }}{{ entity.entity in run.truncate ? ' + truncate' }}</td>
+                    <td>{% for step in entity.mapping.steps %}<code>{{ step.connection }}</code>{% if not loop.last %} → {% endif %}{% endfor %}</td>
+                    <td>{{ entity.dependsOn|join(', ') }}{{ entity.selfReferencing ? ' (itself)' }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+
+        <form class="inline" method="post" action="{{ path('scenario_run', {name: name}) }}">
+            <input type="hidden" name="target" value="{{ target }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('run_scenario') }}" data-controller="csrf-protection">
+            <label>Seed <input type="number" name="seed" placeholder="{{ run.seed }}"></label>
+            <label><input type="checkbox" name="dry_run" value="1"> dry run</label>
+            <button type="submit">Load into {{ target }}</button>
+        </form>
+    {% endif %}
+{% endblock %}

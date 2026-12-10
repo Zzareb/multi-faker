@@ -1,0 +1,13 @@
+parameters:
+    level: max
+    paths:
+        - src
+        - tests
+    excludePaths:
+        - tests/bootstrap.php
+    symfony:
+        containerXmlPath: var/cache/dev/App_KernelDevDebugContainer.xml
+    tmpDir: var/cache/phpstan
+    # Fixture views expose fixture fields as dynamic properties ($ctx->ref('crm.agent', 'a')->sso_id).
+    universalObjectCratesClasses:
+        - App\Core\Value\FixtureView

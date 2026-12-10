@@ -1,0 +1,8 @@
+# Portal users, created in Keycloak through its admin API.
+iam.user:
+  portal_{1..10}:
+    username: 'portal{current}'
+    email: 'portal{current}@demo.test'
+    firstName: '<firstName()>'
+    lastName: '<lastName()>'
+    enabled: true

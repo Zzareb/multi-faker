@@ -1,0 +1,36 @@
+{% extends 'base.html.twig' %}
+
+{% block body %}
+    <h1>Workspace</h1>
+    <p class="muted"><code>{{ root }}</code></p>
+    {% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+
+    <h2>Scenarios</h2>
+    <ul class="plain">
+        {% for name in scenarios %}
+            <li><a href="{{ path('scenario_show', {name: name}) }}">{{ name }}</a></li>
+        {% else %}
+            <li class="muted">No scenario in workspace/scenarios.</li>
+        {% endfor %}
+    </ul>
+
+    <h2>Environments</h2>
+    <p>{{ environments|join(', ') ?: 'none' }}</p>
+
+    <h2>Apps</h2>
+    <table>
+        <thead><tr><th>Entity</th><th>Steps</th><th>Identifier</th><th>Natural key</th></tr></thead>
+        <tbody>
+        {% for app in apps %}
+            {% for entity in app.entities %}
+                <tr>
+                    <td><code>{{ entity.id }}</code></td>
+                    <td>{% for step in entity.steps %}<code>{{ step.connection }}</code>{% if not loop.last %} → {% endif %}{% endfor %}</td>
+                    <td>{{ entity.identifier }}</td>
+                    <td>{{ entity.naturalKey|join(', ') ?: '–' }}</td>
+                </tr>
+            {% endfor %}
+        {% endfor %}
+        </tbody>
+    </table>
+{% endblock %}

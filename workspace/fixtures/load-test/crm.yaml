@@ -1,0 +1,13 @@
+crm.category:
+  default:
+    code: DEFAULT
+    label: Default
+    parent_id: null
+
+crm.customer:
+  customer_{1..%customers%}:
+    email: 'customer{current}@load.test'
+    company: '<company()>'
+    category_id: '@crm.category.default'
+    portal_user_id: null
+    created_at: '<dateTimeBetween("-3 years")>'

@@ -1,0 +1,11 @@
+description: A small connected dataset across Keycloak, the CRM and billing.
+seed: 2026
+locale: en_US
+fixtures:
+  - fixtures/demo/*.yaml
+  - fixtures/demo/*.php
+parameters:
+  customers: 50
+mode: insert
+batch_size: 200
+truncate: [crm.category, crm.customer, crm.contact, crm.agent, billing.account, billing.invoice]

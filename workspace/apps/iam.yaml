@@ -1,0 +1,21 @@
+# Identity provider (Keycloak), written through its admin REST API.
+description: Keycloak realm "demo"
+
+connections:
+  keycloak:
+    type: rest
+
+entities:
+  user:
+    identifier: id
+    natural_key: [username]
+    connection: keycloak
+    endpoint: /admin/realms/demo/users
+    # Keycloak answers 201 with an empty body and a Location header ending with the new id.
+    identifier_path: 'header:Location | basename'
+    # Used by the upsert / skip_existing modes; found users carry the identifier in "$.id" (the default).
+    lookup:
+      endpoint: /admin/realms/demo/users?username={username}&exact=true
+    update:
+      endpoint: /admin/realms/demo/users/{id}
+      method: PUT

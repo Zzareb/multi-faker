@@ -1,0 +1,3 @@
+description: Deferred fields, lookups of existing data, resume and teardown.
+seed: 3
+fixtures: [fixtures/features/*.yaml]

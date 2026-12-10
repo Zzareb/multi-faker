@@ -1,0 +1,35 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Run {{ id }} · multi-faker{% endblock %}
+
+{% block body %}
+    <h1>Run <code>{{ id }}</code></h1>
+
+    {# Updated live by the worker through Mercure (Turbo Streams). #}
+    {{ turbo_stream_from(topic) }}
+
+    {% if run %}
+        {{ include('run/_progress.html.twig') }}
+
+        {% if run.canResume or run.canTearDown %}
+            <div class="actions">
+                {% if run.canResume %}
+                    <form class="inline" method="post" action="{{ path('run_resume', {id: id}) }}">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('run_scenario') }}" data-controller="csrf-protection">
+                        <button type="submit">Resume</button>
+                    </form>
+                {% endif %}
+                {% if run.canTearDown %}
+                    <form class="inline" method="post" action="{{ path('run_teardown', {id: id}) }}" onsubmit="return confirm('Delete what this run created?')">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('run_scenario') }}" data-controller="csrf-protection">
+                        <button type="submit" class="danger">Tear down</button>
+                    </form>
+                {% endif %}
+            </div>
+        {% endif %}
+    {% else %}
+        <div id="{{ constant('App\\Mercure\\RunProgressPublisher::TARGET') }}">
+            <p class="muted">Waiting for a worker (<code>bin/console messenger:consume async</code>). Dry runs show progress here but are not recorded.</p>
+        </div>
+    {% endif %}
+{% endblock %}

@@ -1,0 +1,7 @@
+production: false
+allowed_hosts: [localhost, sso.test]
+connections:
+  crm.db: { url: '${TEST_CRM_URL}' }
+  billing.db: { url: '${TEST_BILLING_URL}' }
+  iam.api: { base_uri: https://iam.test/api }
+  crm.sso: { base_uri: https://iam.test/api }

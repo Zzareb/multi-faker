@@ -1,0 +1,14 @@
+production: false
+allowed_hosts: [localhost, iam.test, sso.test]
+allow_truncate: true
+connections:
+  crm.db: { url: '${TEST_CRM_URL}' }
+  billing.db: { url: '${TEST_BILLING_URL}' }
+  iam.api: &iam
+    base_uri: https://iam.test/api
+    auth:
+      type: client_credentials
+      token_endpoint: https://sso.test/token
+      client_id: multi-faker
+      client_secret: '${TEST_SECRET:-secret}'
+  crm.sso: *iam

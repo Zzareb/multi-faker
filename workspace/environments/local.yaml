@@ -1,0 +1,19 @@
+# Your machine. Defaults match the demo stack of compose.yaml (`make demo-up`), seen from the host;
+# inside the php container, compose.override.yaml sets the variables to the service names.
+production: false
+allowed_hosts: [localhost, 127.0.0.1, crm-db, billing-db, keycloak]
+allow_truncate: true
+
+connections:
+  crm.db:
+    url: '${CRM_DATABASE_URL:-postgresql://crm:crm@127.0.0.1:5433/crm?serverVersion=16&charset=utf8}'
+  crm.sso: &keycloak
+    base_uri: '${KEYCLOAK_URL:-http://localhost:8081}'
+    auth:
+      type: client_credentials
+      issuer: '${KEYCLOAK_URL:-http://localhost:8081}/realms/demo'
+      client_id: multi-faker
+      client_secret: '${KEYCLOAK_CLIENT_SECRET:-multi-faker-secret}'
+  iam.keycloak: *keycloak
+  billing.db:
+    url: '${BILLING_DATABASE_URL:-mysql://billing:billing@127.0.0.1:3307/billing?serverVersion=8.4&charset=utf8mb4}'

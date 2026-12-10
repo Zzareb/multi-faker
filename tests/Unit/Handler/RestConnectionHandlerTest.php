@@ -1,0 +1,160 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Unit\Handler;
+
+use App\Core\Config\ConnectionDefinition;
+use App\Core\Config\EntityMapping;
+use App\Core\Config\StepMapping;
+use App\Core\Config\WriteMode;
+use App\Core\Exception\HandlerException;
+use App\Core\Handler\ConnectionHandlerInterface;
+use App\Core\Handler\HandlerRegistry;
+use App\Core\Handler\WriteItem;
+use App\Handler\Rest\RestHandlerFactory;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\JsonMockResponse;
+use Symfony\Component\HttpClient\Response\MockResponse;
+
+final class RestConnectionHandlerTest extends TestCase
+{
+    /** @var list<string> */
+    private array $requests = [];
+
+    private int $tokenRequests = 0;
+
+    /** @var array<string, array{id: string, username: string}> */
+    private array $users = [];
+
+    public function testCreatesWithClientCredentialsAndCapturesFromLocation(): void
+    {
+        $handler = $this->connect();
+
+        $captured = $handler->write($this->entity(), $this->step(), WriteMode::Insert, [
+            $this->item('alice', ['username' => 'alice']),
+            $this->item('bob', ['username' => 'bob']),
+        ]);
+
+        self::assertSame([['id' => 'u-alice'], ['id' => 'u-bob']], $captured);
+        self::assertSame(1, $this->tokenRequests, 'the token is cached');
+        self::assertContains('POST https://iam.test/admin/users {"username":"alice"}', $this->requests);
+        self::assertSame(['iam.test', 'sso.test'], $handler->targetHosts());
+    }
+
+    public function testSkipExistingLooksUpByNaturalKey(): void
+    {
+        $this->users['alice'] = ['id' => 'existing-alice', 'username' => 'alice'];
+        $handler = $this->connect();
+
+        $captured = $handler->write($this->entity(), $this->step(), WriteMode::SkipExisting, [
+            $this->item('alice', ['username' => 'alice']),
+            $this->item('bob', ['username' => 'bob']),
+        ]);
+
+        self::assertSame([['id' => 'existing-alice', '@existed' => true], ['id' => 'u-bob']], $captured);
+        self::assertNotContains('POST https://iam.test/admin/users {"username":"alice"}', $this->requests);
+    }
+
+    public function testUpsertUpdatesExistingResources(): void
+    {
+        $this->users['alice'] = ['id' => 'existing-alice', 'username' => 'alice'];
+        $handler = $this->connect();
+
+        $handler->write($this->entity(), $this->step(), WriteMode::Upsert, [$this->item('alice', ['username' => 'alice', 'email' => 'new@x.test'])]);
+
+        self::assertContains('PUT https://iam.test/admin/users/existing-alice {"username":"alice","email":"new@x.test"}', $this->requests);
+    }
+
+    public function testErrorsCarryTheFixtureAndResponse(): void
+    {
+        $handler = $this->connect();
+
+        $this->expectException(HandlerException::class);
+        $this->expectExceptionMessageIsOrContains('iam.user.conflict: POST /admin/users returned HTTP 409: {"error":"exists"}');
+
+        $handler->write($this->entity(), $this->step(), WriteMode::Insert, [$this->item('conflict', ['username' => 'conflict'])]);
+    }
+
+    public function testAFailedBatchReportsItsOwnErrorNotTheHttpClientOne(): void
+    {
+        $handler = $this->connect();
+
+        // Two failing requests in one concurrent batch: the second response must not be left unread,
+        // or its destructor throws the HTTP client's generic "409 Conflict returned for ..." instead.
+        $this->expectException(HandlerException::class);
+        $this->expectExceptionMessageIsOrContains('iam.user.conflict: POST /admin/users returned HTTP 409');
+
+        $handler->write($this->entity(), $this->step(), WriteMode::Insert, [
+            $this->item('conflict', ['username' => 'conflict']),
+            $this->item('conflict_too', ['username' => 'conflict']),
+        ]);
+    }
+
+    private function connect(): ConnectionHandlerInterface
+    {
+        $client = new MockHttpClient(function (string $method, string $url, array $options): MockResponse {
+            $body = \is_string($options['body'] ?? null) ? $options['body'] : '';
+            $this->requests[] = trim($method.' '.$url.' '.$body);
+
+            if ('https://sso.test/token' === $url) {
+                ++$this->tokenRequests;
+                self::assertStringContainsString('grant_type=client_credentials', $body);
+                self::assertStringContainsString('client_id=multi-faker', $body);
+
+                return new JsonMockResponse(['access_token' => 'token-'.$this->tokenRequests, 'expires_in' => 300]);
+            }
+
+            self::assertIsArray($options['headers']);
+            self::assertContains('Authorization: Bearer token-1', $options['headers']);
+
+            if ('GET' === $method && preg_match('/username=(\w+)/', $url, $m)) {
+                return new JsonMockResponse(isset($this->users[$m[1]]) ? [$this->users[$m[1]]] : []);
+            }
+            if ('POST' === $method) {
+                $data = json_decode($body, true);
+                $username = \is_array($data) && \is_string($data['username'] ?? null) ? $data['username'] : '';
+                if ('conflict' === $username) {
+                    return new MockResponse('{"error":"exists"}', ['http_code' => 409]);
+                }
+
+                return new MockResponse('', ['http_code' => 201, 'response_headers' => ['Location' => 'https://iam.test/admin/users/u-'.$username]]);
+            }
+
+            return new MockResponse('', ['http_code' => 204]);
+        });
+
+        $registry = new HandlerRegistry([new RestHandlerFactory($client)]);
+
+        return $registry->connect(new ConnectionDefinition('iam', 'api', 'rest', [
+            'base_uri' => 'https://iam.test',
+            'auth' => ['type' => 'client_credentials', 'token_endpoint' => 'https://sso.test/token', 'client_id' => 'multi-faker', 'client_secret' => 's3cr3t'],
+        ]));
+    }
+
+    private function entity(): EntityMapping
+    {
+        return new EntityMapping('iam', 'user', 'id', ['username'], null, [$this->step()]);
+    }
+
+    private function step(): StepMapping
+    {
+        $registry = new HandlerRegistry([new RestHandlerFactory(new MockHttpClient())]);
+
+        return new StepMapping('iam.api', null, $registry->resolveStepOptions('rest', [
+            'endpoint' => '/admin/users',
+            'capture' => ['id' => 'header:Location | basename'],
+            'lookup' => ['endpoint' => '/admin/users?username={username}&exact=true', 'capture' => ['id' => '$.id']],
+            'update' => ['endpoint' => '/admin/users/{id}'],
+        ], 'test'));
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     */
+    private function item(string $key, array $payload): WriteItem
+    {
+        return new WriteItem('iam.user.'.$key, $payload, $payload);
+    }
+}

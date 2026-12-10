@@ -1,0 +1,86 @@
+services:
+  # Web UI (FrankenPHP) on http://localhost:8080
+  php:
+    build: { context: ., target: dev }
+    volumes: ['./:/app']
+    ports: ['8080:80']
+    environment: &app-env
+      DATABASE_URL: postgresql://app:app@database:5432/app?serverVersion=16&charset=utf8
+      MESSENGER_TRANSPORT_DSN: doctrine://default?auto_setup=1
+      MERCURE_URL: http://mercure/.well-known/mercure
+      MERCURE_PUBLIC_URL: http://localhost:8082/.well-known/mercure
+      # Demo targets, seen from inside the compose network.
+      CRM_DATABASE_URL: postgresql://crm:crm@crm-db:5432/crm?serverVersion=16&charset=utf8
+      BILLING_DATABASE_URL: mysql://billing:billing@billing-db:3306/billing?serverVersion=8.4&charset=utf8mb4
+      KEYCLOAK_URL: http://keycloak:8080
+    depends_on:
+      database: { condition: service_healthy }
+
+  # Runs launched from the UI.
+  worker:
+    build: { context: ., target: dev }
+    volumes: ['./:/app']
+    command: ['php', 'bin/console', 'messenger:consume', 'async', '-vv', '--time-limit=3600']
+    restart: unless-stopped
+    environment: *app-env
+    depends_on:
+      database: { condition: service_healthy }
+
+  # The tool's own database: messenger queue (and run history, see docs/roadmap.md).
+  database:
+    image: postgres:16-alpine
+    environment: { POSTGRES_DB: app, POSTGRES_USER: app, POSTGRES_PASSWORD: app }
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-d', 'app', '-U', 'app']
+      interval: 5s
+      retries: 10
+    volumes: ['database_data:/var/lib/postgresql/data']
+
+  mercure:
+    image: dunglas/mercure
+    environment:
+      SERVER_NAME: ':80'
+      MERCURE_PUBLISHER_JWT_KEY: '!ChangeThisMercureHubJWTSecretKey!'
+      MERCURE_SUBSCRIBER_JWT_KEY: '!ChangeThisMercureHubJWTSecretKey!'
+      MERCURE_EXTRA_DIRECTIVES: |
+        anonymous
+        cors_origins http://localhost:8080
+    ports: ['8082:80']
+
+  # ---- Demo information system (`docker compose --profile demo up -d`) ----
+
+  crm-db:
+    profiles: [demo]
+    image: postgres:16-alpine
+    environment: { POSTGRES_DB: crm, POSTGRES_USER: crm, POSTGRES_PASSWORD: crm }
+    ports: ['5433:5432']
+    volumes: ['./docker/demo/crm.sql:/docker-entrypoint-initdb.d/crm.sql:ro']
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-d', 'crm', '-U', 'crm']
+      interval: 5s
+      retries: 10
+
+  billing-db:
+    profiles: [demo]
+    image: mysql:8.4
+    environment: { MYSQL_DATABASE: billing, MYSQL_USER: billing, MYSQL_PASSWORD: billing, MYSQL_ROOT_PASSWORD: root }
+    ports: ['3307:3306']
+    volumes: ['./docker/demo/billing.sql:/docker-entrypoint-initdb.d/billing.sql:ro']
+    healthcheck:
+      test: ['CMD', 'mysqladmin', 'ping', '-h', '127.0.0.1', '-ubilling', '-pbilling']
+      interval: 5s
+      retries: 20
+
+  keycloak:
+    profiles: [demo]
+    image: quay.io/keycloak/keycloak:26.4
+    command: ['start-dev', '--import-realm']
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HEALTH_ENABLED: 'true'
+    ports: ['8081:8080']
+    volumes: ['./docker/demo/keycloak:/opt/keycloak/data/import:ro']
+
+volumes:
+  database_data:

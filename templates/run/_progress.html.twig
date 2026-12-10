@@ -1,0 +1,23 @@
+<div id="{{ constant('App\\Mercure\\RunProgressPublisher::TARGET') }}">
+    <p>
+        <span class="badge {{ run.status.value }}">{{ run.status.value|replace({'_': ' '}) }}</span>
+        <code>{{ run.scenario }}</code> into <code>{{ run.environment }}</code> · seed {{ run.seed }} · {{ run.total }} fixtures
+    </p>
+    {% if run.error %}<div class="flash error">{{ run.error }}</div>{% endif %}
+    <table>
+        <thead><tr><th>#</th><th>Entity</th><th>Status</th><th>Mode</th><th>Written</th><th class="progress-cell">Progress</th></tr></thead>
+        <tbody>
+        {% for entity in run.entities %}
+            {% set percent = entity.fixtures > 0 ? (100 * entity.written / entity.fixtures)|round : 100 %}
+            <tr>
+                <td>{{ loop.index }}</td>
+                <td><code>{{ entity.entity }}</code></td>
+                <td><span class="badge {{ entity.status.value }}">{{ entity.status.value }}</span></td>
+                <td>{{ entity.mode }}</td>
+                <td>{{ entity.written }} / {{ entity.fixtures }}</td>
+                <td class="progress-cell"><progress max="100" value="{{ percent }}">{{ percent }}%</progress></td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>

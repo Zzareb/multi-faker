@@ -1,0 +1,5 @@
+description: Every feature, across two databases and an API.
+seed: 7
+fixtures: [fixtures/*.yaml, fixtures/*.php]
+batch_size: 4
+truncate: true

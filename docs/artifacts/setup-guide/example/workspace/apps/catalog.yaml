@@ -1,0 +1,21 @@
+# Catalog: a REST API protected by an API key.
+description: Product catalog (REST, API key)
+
+connections:
+  api:
+    type: rest
+
+entities:
+  product:
+    natural_key: [sku]
+    connection: api
+    endpoint: /products                 # POST {base_uri}/products with the fixture as JSON
+    # The API answers {"id": "prd_0001", "currency": "EUR", ...}
+    identifier_path: '$.id'             # where the new id is (this is the default for identifier "id")
+    capture:
+      currency: '$.currency'            # also keep a value the API sets itself
+    lookup:                             # used by --mode=skip_existing and upsert
+      endpoint: '/products?sku={sku}'
+      items_path: '$.items[*]'
+    delete:
+      endpoint: '/products/{id}'        # used by mf:teardown

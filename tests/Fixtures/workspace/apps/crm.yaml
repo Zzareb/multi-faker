@@ -1,0 +1,30 @@
+connections:
+  db: { type: dbal }
+  sso: { type: rest }
+entities:
+  category:
+    natural_key: [code]
+    connection: db
+    table: category
+  customer:
+    natural_key: [email]
+    connection: db
+    table: customer
+    columns: { companyName: company }
+  agent:
+    natural_key: [email]
+    steps:
+      - connection: sso
+        endpoint: /users
+        fields: [username, email]
+        capture: { sso_id: 'header:Location | basename' }
+        lookup:
+          endpoint: /users?username={username}
+          capture: { sso_id: '$.id' }
+      - connection: db
+        table: agent
+        fields: [sso_id, email]
+  employee:
+    natural_key: [email]
+    connection: db
+    table: employee
