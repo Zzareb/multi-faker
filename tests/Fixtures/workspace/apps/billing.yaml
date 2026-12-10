@@ -1,0 +1,15 @@
+connections:
+  db: { type: dbal }
+entities:
+  account:
+    natural_key: [number]
+    connection: db
+    table: account
+  invoice:
+    natural_key: [number]
+    connection: db
+    table: invoice
+  note:
+    natural_key: [ref]
+    connection: db
+    table: note

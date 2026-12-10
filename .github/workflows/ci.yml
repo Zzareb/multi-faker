@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Coding standards, static analysis, refactorings
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: intl, pdo_pgsql, pdo_mysql, pdo_sqlite
+          coverage: none
+      - uses: ramsey/composer-install@v3
+      - run: vendor/bin/php-cs-fixer fix --dry-run --diff
+      - run: bin/console cache:warmup --env=dev
+      - run: php -d memory_limit=1G vendor/bin/phpstan analyse --no-progress
+      - run: php -d memory_limit=1G vendor/bin/rector process --dry-run --no-progress-bar
+      - run: bin/console lint:yaml config workspace --parse-tags
+      - run: bin/console lint:twig templates
+      - run: bin/console lint:container
+      - run: bin/console multi-faker:validate -t local
+
+  tests:
+    name: Tests (PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['8.4', '8.5']
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_DB: test, POSTGRES_USER: test, POSTGRES_PASSWORD: test }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U test" --health-interval 5s --health-retries 10
+      mysql:
+        image: mysql:8.4
+        env: { MYSQL_DATABASE: test, MYSQL_USER: test, MYSQL_PASSWORD: test, MYSQL_ROOT_PASSWORD: root }
+        ports: ['3306:3306']
+        options: --health-cmd "mysqladmin ping -h 127.0.0.1" --health-interval 5s --health-retries 20
+    env:
+      TEST_PGSQL_URL: postgresql://test:test@127.0.0.1:5432/test?serverVersion=16
+      TEST_MYSQL_URL: mysql://test:test@127.0.0.1:3306/test?serverVersion=8.4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: intl, pdo_pgsql, pdo_mysql, pdo_sqlite
+          coverage: none
+      - uses: ramsey/composer-install@v3
+      - run: vendor/bin/phpunit

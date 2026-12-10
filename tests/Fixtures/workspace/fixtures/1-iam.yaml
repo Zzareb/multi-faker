@@ -1,0 +1,3 @@
+iam.user:
+  portal_{1..3}:
+    username: 'portal{current}'

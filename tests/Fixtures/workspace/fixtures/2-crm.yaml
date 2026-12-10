@@ -1,0 +1,20 @@
+crm.category:
+  leaf:
+    code: LEAF
+    parent_id: '@crm.category.middle'
+  middle:
+    code: MID
+    parent_id: '@crm.category.root'
+  root:
+    code: ROOT
+    parent_id: null
+crm.customer:
+  customer_{1..10}:
+    email: '<unique().safeEmail()>'
+    companyName: '<company()>'
+    category_id: '@crm.category.leaf'
+    portal_user_id: '@iam.user.portal_*'
+crm.agent:
+  agent_{1..2}:
+    username: 'agent{current}'
+    email: 'agent{current}@x.test'

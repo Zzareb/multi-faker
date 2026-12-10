@@ -1,0 +1,43 @@
+# CRM application, PostgreSQL database. Agents also get a Keycloak account (two-step entity).
+description: Customer relationship management
+
+connections:
+  db:
+    type: dbal
+  sso:
+    type: rest
+
+entities:
+  category:
+    natural_key: [code]
+    connection: db
+    table: category
+
+  customer:
+    natural_key: [email]
+    connection: db
+    table: customer
+
+  contact:
+    connection: db
+    table: contact
+
+  # Step 1 creates the Keycloak user and captures its id as "sso_id";
+  # step 2 inserts the CRM row, whose own id is the entity identifier.
+  agent:
+    natural_key: [email]
+    steps:
+      - connection: sso
+        endpoint: /admin/realms/demo/users
+        fields: [username, email, firstName, lastName, enabled]
+        capture: { sso_id: 'header:Location | basename' }
+        lookup:
+          endpoint: /admin/realms/demo/users?username={username}&exact=true
+          capture: { sso_id: '$.id' }
+        update:
+          endpoint: /admin/realms/demo/users/{sso_id}
+      - connection: db
+        table: agent
+        fields: [sso_id, username, email, firstName, lastName]
+        columns: { firstName: first_name, lastName: last_name }
+        returning: { id: id }

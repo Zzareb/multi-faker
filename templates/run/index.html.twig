@@ -1,0 +1,26 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Runs · multi-faker{% endblock %}
+
+{% block body %}
+    <h1>Runs</h1>
+    {% if runs is empty %}
+        <p class="muted">No run yet. Dry runs are not recorded.</p>
+    {% else %}
+        <table>
+            <thead><tr><th>Started</th><th>Scenario</th><th>Target</th><th>Seed</th><th>Fixtures</th><th>Status</th></tr></thead>
+            <tbody>
+            {% for run in runs %}
+                <tr>
+                    <td><a href="{{ path('run_show', {id: run.id}) }}">{{ run.startedAt|date('Y-m-d H:i:s') }}</a></td>
+                    <td><code>{{ run.scenario }}</code></td>
+                    <td><code>{{ run.environment }}</code></td>
+                    <td>{{ run.seed }}</td>
+                    <td>{{ run.total }}</td>
+                    <td><span class="badge {{ run.status.value }}">{{ run.status.value|replace({'_': ' '}) }}</span></td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+{% endblock %}

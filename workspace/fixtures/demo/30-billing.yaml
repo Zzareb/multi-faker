@@ -1,0 +1,11 @@
+billing.account:
+  acme:
+    number: ACC-ACME
+    crm_customer_id: '@crm.customer.acme'
+    billing_email: '@crm.customer.acme.email'
+    company: '@crm.customer.acme.company'
+  account_{1..50}:
+    number: 'ACC-<current()>'
+    crm_customer_id: '@crm.customer.customer_{current}'
+    billing_email: '@crm.customer.customer_{current}.email'
+    company: '@crm.customer.customer_{current}.company'

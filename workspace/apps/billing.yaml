@@ -1,0 +1,23 @@
+# Billing application, MySQL database. References CRM customers by id and copies their email.
+description: Billing and invoicing
+
+connections:
+  db:
+    type: dbal
+
+entities:
+  account:
+    natural_key: [number]
+    connection: db
+    table: account
+
+  # Reference data created by the application itself: never loaded, only looked up.
+  currency:
+    natural_key: [code]
+    connection: db
+    table: currency
+
+  invoice:
+    natural_key: [number]
+    connection: db
+    table: invoice

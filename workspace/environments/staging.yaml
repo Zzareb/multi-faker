@@ -1,0 +1,19 @@
+# Shared QA environment: data may already exist, so run with --mode=skip_existing or upsert,
+# and truncation is forbidden.
+production: false
+allowed_hosts: ['*.staging.internal']
+allow_truncate: false
+
+connections:
+  crm.db:
+    url: '${STAGING_CRM_DATABASE_URL}'
+  crm.sso: &keycloak
+    base_uri: 'https://sso.staging.internal'
+    auth:
+      type: client_credentials
+      issuer: 'https://sso.staging.internal/realms/demo'
+      client_id: multi-faker
+      client_secret: '${STAGING_KEYCLOAK_CLIENT_SECRET}'
+  iam.keycloak: *keycloak
+  billing.db:
+    url: '${STAGING_BILLING_DATABASE_URL}'

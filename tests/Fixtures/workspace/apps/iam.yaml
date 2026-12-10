@@ -1,0 +1,10 @@
+connections:
+  api: { type: rest }
+entities:
+  user:
+    natural_key: [username]
+    connection: api
+    endpoint: /users
+    identifier_path: 'header:Location | basename'
+    lookup:
+      endpoint: /users?username={username}

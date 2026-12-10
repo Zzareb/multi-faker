@@ -1,0 +1,6 @@
+billing.account:
+  account_{1..%customers%}:
+    number: 'ACC-{current}'
+    crm_customer_id: '@crm.customer.customer_{current}'
+    billing_email: '@crm.customer.customer_{current}.email'
+    company: '@crm.customer.customer_{current}.company'

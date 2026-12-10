@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=../vendor/symfony/dependency-injection/Loader/schema/services.schema.json
+
+parameters:
+    # Directory holding apps/, environments/, scenarios/ and fixtures/ (see docs/workspace.md).
+    multi_faker.workspace_dir: '%env(resolve:MULTI_FAKER_WORKSPACE)%'
+
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    _instanceof:
+        # Custom ExpressionLanguage functions available in fixture expressions.
+        Symfony\Component\ExpressionLanguage\ExpressionFunctionProviderInterface:
+            tags: ['multi_faker.expression_function_provider']
+
+    App\:
+        resource: '../src/'
+        exclude:
+            - '../src/Kernel.php'
+            # Value objects and per-run objects, not services.
+            - '../src/Core/Config/{AppDefinition,ConnectionDefinition,EntityMapping,Environment,Scenario,StepMapping}.php'
+            - '../src/Core/{Event,Exception,Fixture/FixtureDefinition.php,Fixture/FixtureInstance.php,Fixture/FixtureSet.php,Fixture/KeyRange.php,Fixture/FixtureBuilder.php,Fixture/EntityFixtureBuilder.php,Plan/EntityPlan.php,Plan/LoadPlan.php,Value}'
+            - '../src/Core/Handler/WriteItem.php'
+            - '../src/Core/Runtime/{Evaluator,FixtureContext,InMemoryReferenceStore,SqliteReferenceStore,PreparedRun,RunReport,RunRequest,Waves,DryRunConnectionHandler}.php'
+            - '../src/Core/Ledger/{LedgerEntry,RecordCodec}.php'
+            - '../src/Ledger/{LedgerSchema,RunSummary,RunEntitySummary}.php'
+            - '../src/Handler/Dbal/DbalConnectionHandler.php'
+            - '../src/Handler/GraphQl/GraphQlConnectionHandler.php'
+            - '../src/Handler/Rest/{Capture,CaptureMap,RestConnectionHandler}.php'
+            - '../src/Handler/Rest/Auth/{OidcAuthenticator,StaticHeaderAuthenticator}.php'
+            - '../src/Message'
+
+    App\Core\Value\FixtureExpressionLanguage: ~
+    App\Core\Value\ValueCompiler: ~
+
+    App\Core\Ledger\RunLedger: '@App\Ledger\DbalRunLedger'

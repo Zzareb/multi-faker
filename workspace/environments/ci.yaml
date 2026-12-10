@@ -1,0 +1,18 @@
+# Ephemeral CI environments: everything comes from environment variables.
+production: false
+allowed_hosts: [localhost, 127.0.0.1, '*.ci.internal', crm-db, billing-db, keycloak]
+allow_truncate: true
+
+connections:
+  crm.db:
+    url: '${CRM_DATABASE_URL}'
+  crm.sso: &keycloak
+    base_uri: '${KEYCLOAK_URL}'
+    auth:
+      type: client_credentials
+      issuer: '${KEYCLOAK_URL}/realms/demo'
+      client_id: '${KEYCLOAK_CLIENT_ID:-multi-faker}'
+      client_secret: '${KEYCLOAK_CLIENT_SECRET}'
+  iam.keycloak: *keycloak
+  billing.db:
+    url: '${BILLING_DATABASE_URL}'

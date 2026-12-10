@@ -1,0 +1,8 @@
+description: 100k customers and 100k billing accounts (databases only), to measure throughput.
+seed: 1
+fixtures:
+  - fixtures/load-test/*.yaml
+batch_size: 1000
+parameters:
+  customers: 100000     # mf:load load-test --param customers=1000000 --store=sqlite
+truncate: true

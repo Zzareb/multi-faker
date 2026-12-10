@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=../schema.json
+messenger:
+    failure_transport: failed
+
+    transports:
+        # Runs launched from the web UI: `bin/console messenger:consume async`
+        # No retry: a failed run is recorded and continues with "resume", from the run page or mf:resume.
+        async:
+            dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
+            retry_strategy:
+                max_retries: 0
+        failed: 'doctrine://default?queue_name=failed'
+
+    routing:
+        App\Message\LoadScenario: async
+        App\Message\ResumeRun: async
+        App\Message\TeardownRun: async
+
+when@test:
+    messenger:
+        transports:
+            async: 'in-memory://'
+            failed: 'in-memory://'
