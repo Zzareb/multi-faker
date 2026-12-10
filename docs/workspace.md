@@ -52,6 +52,18 @@ be used. Add the hosts of the connection to `allowed_hosts` too.
 | `--entity` | none | repeat the option, or separate names with commas |
 | `--target`, `-t` | every environment | repeat the option |
 | `--description` | none | |
+| `--header` | none | `rest` and `graphql` only: `"Name: value"`, sent with every request; repeat the option |
+| `--issuer` | off | OAuth2: write `issuer` (OIDC discovery) instead of `token_endpoint` |
+| `--scope` | none | OAuth2: scope of the token |
+| `--client-auth` | `post` | OAuth2: `basic` sends the client id and secret in an `Authorization` header |
+
+For example, a client that gets an Okta token with the password grant, behind a gateway that needs its own
+header:
+
+```sh
+bin/console make:connector orders rest --auth=password --issuer --scope=openid --client-auth=basic \
+  --header='x-kong-auth: m2m' --entity=order --no-interaction
+```
 
 The command refuses an app that already exists.
 
@@ -148,7 +160,9 @@ Connection options, set in the environment:
 ```yaml
 base_uri: https://crm.internal/api
 concurrency: 8          # parallel requests within a batch
-timeout: 30
+timeout: 30             # seconds without data before a request fails
+connect_timeout: 3      # seconds for DNS, TCP and TLS (default: no limit)
+retries: 2              # retries of GET, HEAD, OPTIONS, PUT and DELETE after a network error or HTTP 502, 503, 504
 verify_peer: true
 headers: { Accept-Language: en }
 auth:
@@ -163,9 +177,12 @@ auth:
   # bearer: token        api_key: header (X-Api-Key), key
 ```
 
-Tokens are cached until 30 s before they expire. A `401` response clears the cache and retries the request
-once. With `token_exchange`, a fixture field `_as: some.user` makes that fixture's request on behalf of that
-user (RFC 8693 `requested_subject`, as in Keycloak impersonation).
+Tokens are cached until 30 s before they expire, in memory and in the `multi_faker.token_cache` pool
+(`config/packages/cache.yaml`), so that other runs and workers reuse them. The pool holds access tokens only:
+its keys are hashes of the credentials, so client secrets and passwords are not stored. A `401` response
+removes the token from both caches and retries the request once. With `token_exchange`, a fixture field
+`_as: some.user` makes that fixture's request on behalf of that user (RFC 8693 `requested_subject`, as in
+Keycloak impersonation).
 
 ### `graphql` handler
 
@@ -196,7 +213,8 @@ entities:
     lookup: { query: 'query($sku: String!) { product(sku: $sku) { id } }', result_path: '$.data.product' }
 ```
 
-Connection options are those of `rest`, with `endpoint` (the GraphQL URL) instead of `base_uri`.
+Connection options are those of `rest`, with `endpoint` (the GraphQL URL) instead of `base_uri`, and without
+`retries`: every GraphQL request is a `POST`, which is never retried.
 
 ## Environments: `environments/<env>.yaml`
 

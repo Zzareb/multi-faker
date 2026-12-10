@@ -92,6 +92,72 @@ final class RestConnectionHandlerTest extends TestCase
         ]);
     }
 
+    public function testAPasswordGrantClientWithCustomHeaders(): void
+    {
+        // As an Okta "password" client behind a gateway that needs its own headers.
+        $requests = [];
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests): MockResponse {
+            $requests[$url] = $options;
+            if ('https://okta.test/oauth2/default/.well-known/openid-configuration' === $url) {
+                return new JsonMockResponse(['token_endpoint' => 'https://okta.test/oauth2/default/v1/token']);
+            }
+            if ('https://okta.test/oauth2/default/v1/token' === $url) {
+                return new JsonMockResponse(['access_token' => 'okta-token', 'expires_in' => 3600]);
+            }
+
+            return new MockResponse('', ['http_code' => 201, 'response_headers' => ['Location' => '/admin/users/u-1']]);
+        });
+
+        $handler = new HandlerRegistry([new RestHandlerFactory($client)])->connect(new ConnectionDefinition('iam', 'api', 'rest', [
+            'base_uri' => 'https://gateway.test',
+            'headers' => ['x-kong-auth' => 'm2m', 'user-agent' => 'multi-faker'],
+            'connect_timeout' => 3,
+            'auth' => [
+                'type' => 'password', 'issuer' => 'https://okta.test/oauth2/default', 'client_id' => 'app', 'client_secret' => 'secret',
+                'username' => 'svc', 'password' => 'pw', 'scope' => 'openid', 'client_auth' => 'basic',
+            ],
+        ]));
+        $handler->write($this->entity(), $this->step(), WriteMode::Insert, [$this->item('alice', ['username' => 'alice'])]);
+
+        $token = $requests['https://okta.test/oauth2/default/v1/token'];
+        self::assertSame('grant_type=password&username=svc&password=pw&scope=openid', $token['body']);
+        self::assertIsArray($token['headers']);
+        self::assertContains('Authorization: Basic '.base64_encode('app:secret'), $token['headers']);
+
+        $create = $requests['https://gateway.test/admin/users'];
+        self::assertIsArray($create['headers']);
+        foreach (['x-kong-auth: m2m', 'user-agent: multi-faker', 'Authorization: Bearer okta-token'] as $header) {
+            self::assertContains($header, $create['headers']);
+        }
+        self::assertSame(3.0, $create['max_connect_duration']);
+    }
+
+    public function testRetriesIdempotentRequestsButNeverACreation(): void
+    {
+        $calls = [];
+        $client = new MockHttpClient(static function (string $method) use (&$calls): MockResponse {
+            $calls[] = $method;
+            if ('GET' === $method) {
+                return 1 === \count($calls) ? new MockResponse('', ['http_code' => 503]) : new JsonMockResponse([]);
+            }
+
+            return new MockResponse('{"error":"busy"}', ['http_code' => 503]);
+        });
+        $handler = new HandlerRegistry([new RestHandlerFactory($client, retryDelayMs: 0)])->connect(new ConnectionDefinition('iam', 'api', 'rest', [
+            'base_uri' => 'https://iam.test',
+            'retries' => 2,
+        ]));
+
+        try {
+            $handler->write($this->entity(), $this->step(), WriteMode::SkipExisting, [$this->item('bob', ['username' => 'bob'])]);
+            self::fail('the creation failed');
+        } catch (HandlerException $e) {
+            self::assertStringContainsString('POST /admin/users returned HTTP 503', $e->getMessage());
+        }
+
+        self::assertSame(['GET', 'GET', 'POST'], $calls, 'the lookup is retried once, the creation is sent once');
+    }
+
     private function connect(): ConnectionHandlerInterface
     {
         $client = new MockHttpClient(function (string $method, string $url, array $options): MockResponse {

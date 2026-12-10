@@ -45,6 +45,26 @@ final readonly class MakeConnectorCommand
         if (null === $input->getOption('auth') && true === $type?->hasAuth()) {
             $input->setOption('auth', $io->choice('Authentication', array_column(AuthType::cases(), 'value'), AuthType::None->value));
         }
+        if (true === $type?->hasAuth() && [] === $input->getOption('header')) {
+            $headers = [];
+            while (\is_string($header = $io->ask('Header sent with every request, as "Name: value" (empty to finish)')) && '' !== trim($header)) {
+                $headers[] = $header;
+            }
+            $input->setOption('header', $headers);
+        }
+        $auth = $input->getOption('auth');
+        if (($auth instanceof AuthType ? $auth : AuthType::tryFrom(\is_string($auth) ? $auth : ''))?->usesTokenEndpoint()) {
+            if (false === $input->getOption('issuer')) {
+                $input->setOption('issuer', $io->confirm('Find the token endpoint with the OpenID Connect discovery of an issuer URL?', false));
+            }
+            if (null === $input->getOption('scope')) {
+                $scope = $io->ask('Scope (empty for none)');
+                $input->setOption('scope', \is_string($scope) && '' !== trim($scope) ? trim($scope) : null);
+            }
+            if (null === $input->getOption('client-auth')) {
+                $input->setOption('client-auth', $io->choice('How the client authenticates to the token endpoint: post (form fields) or basic (Authorization header)', ['post', 'basic'], 'post'));
+            }
+        }
         if ([] === $input->getOption('entity')) {
             $answer = $io->ask('Entities to declare, separated by commas (empty for none)');
             $input->setOption('entity', $this->names(\is_string($answer) ? [$answer] : []));
@@ -58,6 +78,7 @@ final readonly class MakeConnectorCommand
     /**
      * @param list<string> $entity
      * @param list<string> $target
+     * @param list<string> $header
      */
     public function __invoke(
         SymfonyStyle $io,
@@ -75,9 +96,18 @@ final readonly class MakeConnectorCommand
         array $target = [],
         #[Option('Description of the app')]
         ?string $description = null,
+        #[Option('Header sent with every request of a rest or graphql connection, as "Name: value" (repeat the option)')]
+        array $header = [],
+        #[Option('OAuth2: find the token endpoint with the OpenID Connect discovery of an issuer URL')]
+        bool $issuer = false,
+        #[Option('OAuth2: scope of the token')]
+        ?string $scope = null,
+        #[Option('OAuth2: how the client authenticates to the token endpoint, post (form fields) or basic (Authorization header)')]
+        ?string $clientAuth = null,
     ): int {
         try {
-            $connector = new Connector($app, $connection ?? $type->defaultConnectionName(), $type, $auth ?? AuthType::None, $this->names($entity), $description);
+            $connector = new Connector($app, $connection ?? $type->defaultConnectionName(), $type, $auth ?? AuthType::None, $this->names($entity), $description,
+                $this->headers($header), $issuer, $scope, $clientAuth ?? 'post');
         } catch (\InvalidArgumentException $e) {
             $io->error($e->getMessage());
 
@@ -193,6 +223,24 @@ final readonly class MakeConnectorCommand
         }
 
         return array_values(array_unique($names));
+    }
+
+    /**
+     * @param list<string> $values "Name: value"
+     *
+     * @return array<string, string>
+     */
+    private function headers(array $values): array
+    {
+        $headers = [];
+        foreach ($values as $value) {
+            if (1 !== preg_match('/^\s*([!#$%&\'*+.^_`|~0-9A-Za-z-]+)\s*:\s*(.*?)\s*$/', $value, $m)) {
+                throw new \InvalidArgumentException(\sprintf('Invalid header "%s": use "Name: value".', $value));
+            }
+            $headers[$m[1]] = $m[2];
+        }
+
+        return $headers;
     }
 
     private function environmentFile(string $root, string $name): string

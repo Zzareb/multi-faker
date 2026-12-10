@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace App\Handler\Rest\Auth;
 
 use App\Core\Exception\HandlerException;
+use Symfony\Contracts\Cache\CacheInterface;
+use Symfony\Contracts\Cache\ItemInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
- * OAuth2 / OpenID Connect bearer tokens, cached until shortly before they expire.
+ * OAuth2 / OpenID Connect bearer tokens, cached until shortly before they expire: in memory, and in the
+ * shared cache when one is given, so that other runs and workers reuse them.
  *
  *  - client_credentials: the client's service account;
  *  - password: a given user (resource owner password grant);
@@ -23,6 +26,9 @@ final class OidcAuthenticator implements Authenticator
     /** @var array<string, array{token: string, expires: float}> subject => token */
     private array $tokens = [];
 
+    /** @var array<string, true> keys of the shared cache this authenticator used */
+    private array $cacheKeys = [];
+
     private ?string $tokenEndpoint = null;
 
     /**
@@ -32,6 +38,7 @@ final class OidcAuthenticator implements Authenticator
         private readonly HttpClientInterface $client,
         private readonly string $grant,
         private readonly array $config,
+        private readonly ?CacheInterface $cache = null,
     ) {
     }
 
@@ -42,7 +49,7 @@ final class OidcAuthenticator implements Authenticator
 
         $cached = $this->tokens[$cacheKey] ?? null;
         if (null === $cached || $cached['expires'] <= microtime(true)) {
-            $cached = $this->tokens[$cacheKey] = $this->fetch($subject);
+            $cached = $this->tokens[$cacheKey] = $this->shared($subject);
         }
 
         return ['Authorization' => 'Bearer '.$cached['token']];
@@ -51,6 +58,10 @@ final class OidcAuthenticator implements Authenticator
     public function invalidate(): void
     {
         $this->tokens = [];
+        foreach (array_keys($this->cacheKeys) as $key) {
+            $this->cache?->delete($key);
+        }
+        $this->cacheKeys = [];
     }
 
     public function hosts(): array
@@ -59,6 +70,37 @@ final class OidcAuthenticator implements Authenticator
         $host = null === $url ? null : parse_url($url, \PHP_URL_HOST);
 
         return \is_string($host) ? [$host] : [];
+    }
+
+    /**
+     * @return array{token: string, expires: float}
+     */
+    private function shared(?string $subject): array
+    {
+        if (!$this->cache instanceof CacheInterface) {
+            return $this->fetch($subject);
+        }
+
+        // The key depends on every value that changes the token. It is a hash, so no secret is stored in it.
+        $key = 'oidc_token.'.hash('sha256', serialize([$this->grant, $subject, array_intersect_key($this->config, array_flip([
+            'token_endpoint', 'issuer', 'client_id', 'client_secret', 'client_auth', 'scope', 'audience',
+            'username', 'password', 'subject_token', 'requested_token_type',
+        ]))]));
+        $this->cacheKeys[$key] = true;
+
+        $cached = $this->cache->get($key, function (ItemInterface $item) use ($subject): array {
+            $token = $this->fetch($subject);
+            $item->expiresAfter(max(1, (int) floor($token['expires'] - microtime(true))));
+
+            return $token;
+        });
+
+        if ($cached['expires'] > microtime(true)) {
+            return $cached;
+        }
+        $this->cache->delete($key);
+
+        return $this->fetch($subject);
     }
 
     /**

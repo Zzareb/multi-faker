@@ -78,6 +78,40 @@ final class ConnectorScaffolderTest extends TestCase
             YAML, $new);
     }
 
+    public function testAnOidcPasswordClientWithDiscoveryScopeBasicAuthAndHeaders(): void
+    {
+        $connector = new Connector('orders', 'api', ConnectorType::Rest, AuthType::Password,
+            headers: ['x-kong-auth' => 'm2m', 'user-agent' => 'multi-faker'], issuer: true, scope: 'openid', clientAuth: 'basic');
+
+        self::assertSame(<<<'YAML'
+              orders.api:
+                base_uri: '${ORDERS_API_URL}'
+                headers: { x-kong-auth: m2m, user-agent: multi-faker }
+                auth:
+                  type: password
+                  issuer: '${ORDERS_API_ISSUER}'
+                  client_id: '${ORDERS_API_CLIENT_ID}'
+                  client_secret: '${ORDERS_API_CLIENT_SECRET}'
+                  username: '${ORDERS_API_USERNAME}'
+                  password: '${ORDERS_API_PASSWORD}'
+                  scope: openid
+                  client_auth: basic
+
+            YAML, new ConnectorScaffolder()->environmentEntry($connector));
+        self::assertSame(
+            ['ORDERS_API_URL', 'ORDERS_API_ISSUER', 'ORDERS_API_CLIENT_ID', 'ORDERS_API_CLIENT_SECRET', 'ORDERS_API_USERNAME', 'ORDERS_API_PASSWORD'],
+            array_keys(new ConnectorScaffolder()->variables($connector)),
+        );
+    }
+
+    public function testRejectsOidcOptionsWithoutOidc(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessageIsOrContains('need an OAuth2 authentication');
+
+        new Connector('catalog', 'api', ConnectorType::Rest, AuthType::ApiKey, scope: 'read');
+    }
+
     public function testFillsAnEmptyMapOrAddsIt(): void
     {
         $scaffolder = new ConnectorScaffolder();
