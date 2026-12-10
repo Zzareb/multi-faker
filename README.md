@@ -99,6 +99,7 @@ The full syntax is documented in [docs/workspace.md](docs/workspace.md).
 ```bash
 make qa        # php-cs-fixer, PHPStan (max), Rector, PHPUnit
 make test-db   # DBAL tests against real PostgreSQL and MySQL (after make demo-up)
+make docs-md   # Markdown copies of the HTML pages in docs/artifacts (needs python3)
 ```
 
 Stack: PHP 8.4+, Symfony 8.2 (Console, DI, HttpClient, Messenger, Twig/UX Turbo), Doctrine DBAL 4,
