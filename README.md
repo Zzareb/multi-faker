@@ -63,6 +63,7 @@ CLI reference (`bin/console list multi-faker`):
 | `multi-faker:runs [run]` | Recent runs, or the entities of one run |
 | `multi-faker:resume <run>` | Continue a failed run where it stopped |
 | `multi-faker:teardown <run>` | Delete what a run created, in reverse order |
+| `make:connector [app] [type]` | Create `apps/<app>.yaml` for a database (`dbal`), a REST or a GraphQL API, and add its connection to the environments. Asks for what the arguments do not say |
 
 Runs are recorded in the tool database (`DATABASE_URL`: SQLite in `var/` by default, PostgreSQL in Docker).
 

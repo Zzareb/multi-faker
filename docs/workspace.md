@@ -26,6 +26,35 @@ entities:
 
 The app name is the file name (or `name:`). App, connection and entity names use letters, digits and `_`.
 
+### Create an app with `make:connector`
+
+```sh
+bin/console make:connector                                  # asks for each value
+bin/console make:connector catalog rest --auth=api_key --entity=product --no-interaction
+```
+
+The command writes two things:
+
+- `apps/<app>.yaml`, with one connection and an entity skeleton for each `--entity`. Check the table, endpoint
+  or mutation of each entity.
+- the connection in each environment (all of them, or those given with `--target/-t`). Its values come from
+  environment variables named `<APP>_<CONNECTION>_*`, for example `CATALOG_API_URL` and `CATALOG_API_KEY`.
+  The comments and layout of the environment file are kept. When a file cannot be edited safely, for example
+  when its `connections` map is written inline, the command prints the entry to add.
+
+It then lists the variables to set in `.env.local`. Until they are set, the environments that read them cannot
+be used. Add the hosts of the connection to `allowed_hosts` too.
+
+| Option | Default | |
+| --- | --- | --- |
+| `--connection` | `db` for `dbal`, `api` otherwise | connection name |
+| `--auth` | `none` | `rest` and `graphql` only: `bearer`, `api_key`, `client_credentials`, `password`, `token_exchange` |
+| `--entity` | none | repeat the option, or separate names with commas |
+| `--target`, `-t` | every environment | repeat the option |
+| `--description` | none | |
+
+The command refuses an app that already exists.
+
 ### Multi-step entities
 
 When an entity spans several systems, list `steps`. They run in order for every batch. Fields captured by a
