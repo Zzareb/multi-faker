@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>multi-faker features</title>
+<meta name="claude:search" content="A technical explainer of multi-faker, a fixture loader that fills several applications at once through SQL, REST and GraphQL. A large diagram shows a demo scenario across an identity provider, a CRM and a billing app, followed by sections on the fixture syntax, handlers, deferred fields, lookups, run history, resume and teardown. Reads like an architecture monograph or product datasheet, with code samples and reference tables.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE work: a technical explainer for the team that will write fixtures
+   IDEA an architect's monograph: one exact drawing of the system, then annotated plates
+   PICTURE the demo scenario drawn across three apps: write order, references, a deferred loop, a lookup
+   COLOUR white / black, concrete planes, safety yellow only on what is new in this release; night #1a1a19
+   TYPE Hanken Grotesk 500-700 for everything, system mono for code
+   LAYOUT modest title in the corner, drawing full width; plates in two columns, one on phones */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111111,#ecebe6);--mute:light-dark(#55554f,#a9a8a1);--plane:light-dark(#e4e4e0,#262624);--plane2:light-dark(#d8d8d4,#30302d);--rule:light-dark(#c9c9c4,#3b3b38);--yel:#ffe600;--code:light-dark(#f3f3f0,#232321)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.4vw,52px);line-height:1.05;letter-spacing:-.02em;margin:0 0 12px;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,2.6vw,32px);line-height:1.1;letter-spacing:-.015em;margin:0 0 12px;font-weight:700;text-wrap:balance}
+h3{font-size:17px;margin:20px 0 6px;font-weight:700}
+p{margin:0 0 12px;max-width:68ch}
+.lede{font-size:19px;color:var(--mute);max-width:60ch}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:end;margin-bottom:20px}
+.facts{display:flex;flex-wrap:wrap;gap:8px 28px;margin:0;padding:0;list-style:none}
+.facts b{display:block;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}
+.facts span{color:var(--mute);font-size:14px}
+figure{margin:0}
+.hero{background:var(--plane);border-radius:4px;padding:12px}
+.diagram{overflow-x:auto}
+.diagram svg{display:block;width:100%;min-width:760px;height:auto}
+figcaption{font-size:14px;color:var(--mute);margin-top:10px;max-width:80ch}
+.key{display:inline-block;background:var(--yel);color:#111;padding:0 6px;border-radius:2px;font-weight:600}
+nav.scroll{display:flex;gap:6px 20px;white-space:nowrap;padding-block:14px;border-block:1px solid var(--rule);font-weight:600;font-size:15px}
+nav.scroll a{color:var(--ink);text-decoration:none;padding:10px 0;flex:none}
+nav.scroll a:hover{text-decoration:underline}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;background:var(--bg);z-index:2}}
+.plate{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(20px,4vw,56px);padding-block:clamp(28px,4vw,48px);border-bottom:1px solid var(--rule)}
+.plate:last-child{border-bottom:0}
+.new{border-left:6px solid var(--yel);padding-left:14px}
+@media(max-width:860px){.plate,.top{grid-template-columns:minmax(0,1fr)}}
+.code{position:relative;background:var(--code);border-radius:4px;margin:0 0 14px}
+.code pre{margin:0;padding:16px 16px 16px;font:13.5px/1.55 ui-monospace,"SF Mono",Menlo,Consolas,monospace;overflow-x:auto}
+.code .file{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--mute);padding:8px 8px 0 16px}
+button.copy{font:600 13px "Hanken Grotesk",system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:3px;min-height:36px;padding:0 12px;cursor:pointer}
+button.copy:hover{border-color:var(--ink)}
+button.copy:focus-visible,nav a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+code{font:0.92em ui-monospace,"SF Mono",Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.cmt{color:var(--mute)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--rule)}
+th{font-weight:600;color:var(--mute);font-size:14px}
+td:first-child{white-space:nowrap}
+ul.tight{margin:0 0 12px;padding-left:20px}
+ul.tight li{margin-bottom:4px}
+.states svg{display:block;width:100%;height:auto;max-width:640px}
+footer{color:var(--mute);font-size:14px}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:block;border:0;padding:2px 0;white-space:normal}.stack td::before{content:attr(data-l);display:block;color:var(--mute);font-size:12px}}
+</style>
+</head>
+<body>
+<header class="band" style="padding-bottom:20px">
+ <div class="wrap">
+  <div class="top">
+   <div>
+    <h1>multi-faker: one fixture set for the whole information system</h1>
+    <p class="lede">Fixtures that reference each other across applications. The engine finds the write order, writes through SQL, REST or GraphQL, captures generated ids, and remembers every run so it can resume or undo it.</p>
+   </div>
+   <ul class="facts">
+    <li><b>3</b><span>handlers: DBAL, REST + OIDC, GraphQL</span></li>
+    <li><b>~2 s</b><span>to evaluate 200k fixtures</span></li>
+    <li><b>114</b><span>tests, PHPStan max</span></li>
+   </ul>
+  </div>
+  <figure class="hero">
+   <div class="diagram">
+   <svg viewBox="0 0 1000 540" role="img" aria-label="The demo scenario: seven entities in three applications, written in the numbered order. Arrows point to the fixture a field reads. A deferred field and a lookup of existing data are highlighted.">
+    <defs>
+     <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+     <g id="badge"><circle r="13" fill="currentColor"/></g>
+    </defs>
+    <g style="color:var(--ink)" font-family="Hanken Grotesk, system-ui, sans-serif">
+     <!-- zones -->
+     <rect x="10" y="10" width="230" height="520" rx="3" fill="var(--plane2)"/>
+     <rect x="255" y="10" width="455" height="520" rx="3" fill="var(--plane2)"/>
+     <rect x="725" y="10" width="265" height="520" rx="3" fill="var(--plane2)"/>
+     <text x="26" y="40" font-size="15" font-weight="700" fill="currentColor">iam</text>
+     <text x="26" y="60" font-size="12.5" fill="var(--mute)">Keycloak · REST + OIDC</text>
+     <text x="271" y="40" font-size="15" font-weight="700" fill="currentColor">crm</text>
+     <text x="271" y="60" font-size="12.5" fill="var(--mute)">PostgreSQL · plus Keycloak for agents</text>
+     <text x="741" y="40" font-size="15" font-weight="700" fill="currentColor">billing</text>
+     <text x="741" y="60" font-size="12.5" fill="var(--mute)">MySQL</text>
+
+     <!-- edges (drawn first) -->
+     <g stroke="currentColor" stroke-width="1.6" fill="none" marker-end="url(#ar)">
+      <path d="M300 300 L212 248"/>
+      <path d="M385 270 L385 186"/>
+      <path d="M385 420 L385 326"/>
+      <path d="M760 210 C 640 230, 560 270, 472 290"/>
+      <path d="M845 340 L845 236"/>
+      <path d="M760 368 C 720 400, 700 430, 672 436"/>
+      <path d="M470 138 C 525 128, 525 170, 472 162"/>
+     </g>
+     <!-- deferred loop: the new part -->
+     <path d="M440 326 C 440 382, 500 382, 500 326" fill="none" stroke="var(--yel)" stroke-width="7" stroke-linecap="round"/>
+     <path d="M440 326 C 440 382, 500 382, 500 330" fill="none" stroke="#111" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#ar)" style="color:#111"/>
+     <!-- lookup edge -->
+     <path d="M845 394 L845 446" fill="none" stroke="var(--yel)" stroke-width="7"/>
+     <path d="M845 394 L845 446" fill="none" stroke="#111" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#ar)" style="color:#111"/>
+
+     <!-- edge labels -->
+     <g font-size="12.5" fill="currentColor" style="paint-order:stroke;stroke:var(--plane2);stroke-width:5px;stroke-linejoin:round">
+      <text x="222" y="300">portal_user_id</text>
+      <text x="222" y="316" fill="var(--mute)">id from Location header</text>
+      <text x="393" y="232">category_id</text>
+      <text x="393" y="380">customer_id</text>
+      <text x="528" y="150">parent_id</text>
+      <text x="528" y="166" fill="var(--mute)">tree, written in waves</text>
+      <text x="560" y="236">crm_customer_id, email</text>
+      <text x="853" y="292">account_id</text>
+      <text x="688" y="470">sales_agent</text>
+     </g>
+     <g font-size="12.5" font-weight="600">
+      <rect x="508" y="352" width="178" height="22" rx="2" fill="var(--yel)"/>
+      <text x="515" y="367" fill="#111">referred_by_id · !deferred</text>
+      <rect x="853" y="408" width="128" height="22" rx="2" fill="var(--yel)"/>
+      <text x="860" y="423" fill="#111">[code=EUR] lookup</text>
+     </g>
+
+     <!-- nodes -->
+     <g font-size="14">
+      <g transform="translate(40 194)"><rect width="170" height="56" rx="3" fill="var(--bg)" stroke="currentColor" stroke-width="1.6"/><text x="14" y="24" font-weight="700" fill="currentColor">iam.user</text><text x="14" y="43" font-size="12" fill="var(--mute)">POST /users · 10 fixtures</text></g>
+      <g transform="translate(300 132)"><rect width="170" height="54" rx="3" fill="var(--bg)" stroke="currentColor" stroke-width="1.6"/><text x="14" y="24" font-weight="700" fill="currentColor">crm.category</text><text x="14" y="42" font-size="12" fill="var(--mute)">INSERT … RETURNING</text></g>
+      <g transform="translate(300 272)"><rect width="170" height="54" rx="3" fill="var(--bg)" stroke="currentColor" stroke-width="1.6"/><text x="14" y="24" font-weight="700" fill="currentColor">crm.customer</text><text x="14" y="42" font-size="12" fill="var(--mute)">template + %customers%</text></g>
+      <g transform="translate(300 422)"><rect width="170" height="54" rx="3" fill="var(--bg)" stroke="currentColor" stroke-width="1.6"/><text x="14" y="24" font-weight="700" fill="currentColor">crm.contact</text><text x="14" y="42" font-size="12" fill="var(--mute)">@crm.customer.*</text></g>
+      <g transform="translate(500 414)"><rect width="170" height="62" rx="3" fill="var(--bg)" stroke="currentColor" stroke-width="1.6"/><text x="14" y="24" font-weight="700" fill="currentColor">crm.agent</text><text x="14" y="42" font-size="12" fill="var(--mute)">step 1 Keycloak user</text><text x="14" y="56" font-size="12" fill="var(--mute)">step 2 row with sso_id</text></g>
+      <g transform="translate(760 182)"><rect width="170" height="54" rx="3" fill="var(--bg)" stroke="currentColor" stroke-width="1.6"/><text x="14" y="24" font-weight="700" fill="currentColor">billing.account</text><text x="14" y="42" font-size="12" fill="var(--mute)">ACC-{current}</text></g>
+      <g transform="translate(760 340)"><rect width="170" height="54" rx="3" fill="var(--bg)" stroke="currentColor" stroke-width="1.6"/><text x="14" y="24" font-weight="700" fill="currentColor">billing.invoice</text><text x="14" y="42" font-size="12" fill="var(--mute)">PHP closures</text></g>
+      <g transform="translate(760 448)"><rect width="170" height="54" rx="3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="6 4"/><text x="14" y="24" font-weight="700" fill="currentColor">billing.currency</text><text x="14" y="42" font-size="12" fill="var(--mute)">existing rows, not loaded</text></g>
+     </g>
+     <!-- write order -->
+     <g font-size="13" font-weight="700" text-anchor="middle">
+      <use href="#badge" x="40" y="194"/><text x="40" y="199" fill="var(--bg)">1</text>
+      <use href="#badge" x="300" y="132"/><text x="300" y="137" fill="var(--bg)">2</text>
+      <use href="#badge" x="300" y="272"/><text x="300" y="277" fill="var(--bg)">3</text>
+      <use href="#badge" x="300" y="422"/><text x="300" y="427" fill="var(--bg)">4</text>
+      <use href="#badge" x="500" y="414"/><text x="500" y="419" fill="var(--bg)">5</text>
+      <use href="#badge" x="760" y="182"/><text x="760" y="187" fill="var(--bg)">6</text>
+      <use href="#badge" x="760" y="340"/><text x="760" y="345" fill="var(--bg)">7</text>
+     </g>
+    </g>
+   </svg>
+   </div>
+   <figcaption>The demo scenario (<code>workspace/scenarios/demo.yaml</code>). Numbers are the write order the planner derives; arrows point to what a field reads. <span class="key">Yellow</span> marks two features of this release: a field set after every entity is written, and a lookup of rows that already exist.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<div class="band" style="padding-block:0">
+ <div class="wrap">
+  <nav class="scroll" aria-label="Sections">
+   <a href="#values">Values</a><a href="#handlers">Handlers</a><a href="#order">Order</a><a href="#deferred">Deferred fields</a><a href="#lookups">Existing data</a><a href="#reuse">Templates</a><a href="#runs">Runs</a><a href="#live">Live progress</a><a href="#scale">Scale</a><a href="#safety">Safety</a><a href="#cli">CLI</a>
+  </nav>
+ </div>
+</div>
+
+<main class="band" style="padding-top:8px">
+ <div class="wrap">
+
+  <section class="plate" id="values">
+   <div>
+    <h2>A value language for references</h2>
+    <p>A fixture field can hold a literal, a reference to another fixture, a Faker call or an expression. References name the app, the entity and the fixture key, so one app can read another app's generated ids.</p>
+    <p>The engine captures generated values from the target: <code>RETURNING</code>, <code>lastInsertId</code>, a JSONPath in a response, or a header. A reference always points to the real id, whatever the id strategy of the app.</p>
+   </div>
+   <div>
+    <div class="code"><div class="file"><span>fixtures/billing.yaml (example)</span><button class="copy" type="button">Copy</button></div><pre>billing.account:
+  account_{1..50}:
+    number: 'ACC-{current}'
+    crm_customer_id: '@crm.customer.customer_{current}'
+    billing_email: '@crm.customer.customer_{current}.email'
+    created_by: '@iam.user.*'      <span class="cmt"># random, stable for a seed</span>
+    note: 'Opened by &lt;firstName()&gt; on &lt;date()&gt;'
+    limit: '=current() * 1000'</pre></div>
+    <div class="scroll"><table class="stack">
+     <thead><tr><th>Syntax</th><th>Meaning</th></tr></thead>
+     <tbody>
+      <tr><td data-l="Syntax"><code>@app.entity.key</code></td><td data-l="Meaning">identifier of another fixture</td></tr>
+      <tr><td data-l="Syntax"><code>@app.entity.key.field</code></td><td data-l="Meaning">any field, nested paths too</td></tr>
+      <tr><td data-l="Syntax"><code>@app.entity.*</code></td><td data-l="Meaning">a random matching fixture</td></tr>
+      <tr><td data-l="Syntax"><code>&lt;email()&gt;</code></td><td data-l="Meaning">Faker; the type is kept when it is the whole value</td></tr>
+      <tr><td data-l="Syntax"><code>=ref('crm.customer', 'c_' ~ current()).email</code></td><td data-l="Meaning">ExpressionLanguage, with <code>ref</code>, <code>lookup</code>, <code>uuid</code>, <code>env</code>, <code>self</code></td></tr>
+      <tr><td data-l="Syntax"><code>_as: some.user</code></td><td data-l="Meaning">fields starting with <code>_</code> are never written; <code>_as</code> drives impersonation</td></tr>
+     </tbody>
+    </table></div>
+   </div>
+  </section>
+
+  <section class="plate" id="handlers">
+   <div>
+    <h2>Three handlers, one contract</h2>
+    <p>Each app declares connections and maps its entities to tables, endpoints or mutations. Environments say where each connection points and with which credentials, so one dataset loads into local, CI or staging.</p>
+    <p>An entity can have several steps: the CRM agent is first created in Keycloak, then inserted in PostgreSQL with the captured Keycloak id.</p>
+    <p>A new target implements <code>HandlerFactoryInterface</code> and <code>ConnectionHandlerInterface</code>: <code>write</code>, <code>find</code>, <code>update</code>, <code>delete</code>.</p>
+   </div>
+   <div>
+    <div class="scroll"><table class="stack">
+     <thead><tr><th>Handler</th><th>Writes with</th><th>Captures with</th></tr></thead>
+     <tbody>
+      <tr><td data-l="Handler"><b>dbal</b><br>PostgreSQL, MySQL, MariaDB, SQLite</td><td data-l="Writes with">multi-row <code>INSERT</code> under the bind-parameter limit</td><td data-l="Captures with"><code>RETURNING</code>, select back by natural key, <code>lastInsertId</code></td></tr>
+      <tr><td data-l="Handler"><b>rest</b><br>JSON APIs</td><td data-l="Writes with">concurrent requests, envelope, <code>{field}</code> endpoints</td><td data-l="Captures with">JSONPath or <code>header:Location | basename</code></td></tr>
+      <tr><td data-l="Handler"><b>graphql</b> <span class="key">new</span></td><td data-l="Writes with">one mutation per fixture; <code>errors</code> fail the write</td><td data-l="Captures with">JSONPath relative to <code>result_path</code></td></tr>
+     </tbody>
+    </table></div>
+    <p style="margin-top:14px">REST and GraphQL share the authentication: OIDC <code>client_credentials</code>, <code>password</code>, token exchange (impersonation per fixture), bearer or API key. Tokens are cached until 30 s before expiry, and a <code>401</code> refreshes them once.</p>
+    <div class="code"><div class="file"><span>apps/shop.yaml</span><button class="copy" type="button">Copy</button></div><pre>entities:
+  product:
+    natural_key: [sku]
+    connection: api              <span class="cmt"># type: graphql</span>
+    mutation: 'mutation($input: ProductInput!) { createProduct(input: $input) { product { id } } }'
+    result_path: '$.data.createProduct.product'
+    lookup: { query: 'query($sku: String!) { product(sku: $sku) { id } }', result_path: '$.data.product' }</pre></div>
+   </div>
+  </section>
+
+  <section class="plate" id="order">
+   <div>
+    <h2>The write order comes from the references</h2>
+    <p>The planner builds the dependency graph per entity, not per fixture, so <code>@crm.customer.*</code> from 100k accounts is one edge. Entities are sorted topologically, with declaration order breaking ties. A cycle is reported with its path.</p>
+    <p>Fixtures of one entity may reference each other with explicit keys, like a category tree. They are written in waves: roots first, then their children.</p>
+   </div>
+   <div>
+    <div class="code"><div class="file"><span>bin/console mf:plan demo</span><button class="copy" type="button">Copy</button></div><pre> #  Entity           Fixtures  Mode     Depends on
+ 1  iam.user         10        insert
+ 2  crm.category     4         insert   itself
+ 3  crm.customer     51        insert   crm.category, iam.user
+ 4  crm.contact      101       insert   crm.customer
+ 5  crm.agent        3         insert
+ 6  billing.account  51        insert   crm.customer
+ 7  billing.invoice  200       insert   billing.account, crm.agent
+
+ Deferred fields        crm.customer.referred_by_id
+ Looked up in targets   billing.currency</pre></div>
+   </div>
+  </section>
+
+  <section class="plate new" id="deferred">
+   <div>
+    <h2>Deferred fields break cycles</h2>
+    <p>A <code>!deferred</code> field is written as <code>null</code>, then updated once every entity of the run exists. It adds no edge to the graph. Two entities can then reference each other, and a fixture can point to a random fixture of its own entity, which the planner refuses otherwise.</p>
+    <p>Records that already existed in the target (<code>upsert</code>, <code>skip_existing</code>) are not updated. DBAL locates rows by the identifier, or by <code>match_by</code>; REST uses <code>patch</code>, GraphQL uses <code>update</code>.</p>
+   </div>
+   <div>
+    <div class="code"><div class="file"><span>fixtures/org.yaml</span><button class="copy" type="button">Copy</button></div><pre>crm.employee:
+  ceo:
+    email: ceo@acme.test
+    manager_id: null
+  employee_{1..500}:
+    email: 'employee{current}@acme.test'
+    manager_id: !deferred '@crm.employee.*'</pre></div>
+    <div class="code"><div class="file"><span>Same in PHP</span><button class="copy" type="button">Copy</button></div><pre>'manager_id' =&gt; $f-&gt;deferred('@crm.employee.*'),</pre></div>
+   </div>
+  </section>
+
+  <section class="plate new" id="lookups">
+   <div>
+    <h2>Existing data is looked up, not loaded</h2>
+    <p>Reference data (currencies, countries) and shared staging data have no fixture. <code>@app.entity[field=value]</code> asks the handler of that entity to find exactly one record, and reads its identifier or any field. No match, or several, fail the fixture with a clear message.</p>
+    <p>DBAL selects by columns, REST and GraphQL use the step's <code>lookup</code>. Results are cached for the run. When the scenario also loads the entity, it is written first, so lookups see those rows.</p>
+   </div>
+   <div>
+    <div class="code"><div class="file"><span>Fields of a PHP fixture (example)</span><button class="copy" type="button">Copy</button></div><pre>'currency_id' =&gt; '@billing.currency[code=EUR]',
+'owner_id'    =&gt; '@crm.customer[email=ops@acme.test, region=EU]',
+'company'     =&gt; '@crm.customer[email=ops@acme.test].company',
+'vat_id'      =&gt; "=lookup('crm.customer', {email: self.email}).vat",</pre></div>
+   </div>
+  </section>
+
+  <section class="plate new" id="reuse">
+   <div>
+    <h2>Templates and parameters</h2>
+    <p>A key ending in <code>(template)</code> is not loaded. <code>(extends a, b)</code> copies the fields of those templates, and the fixture's own fields win. Templates can extend templates and are shared by every later file of the scenario.</p>
+    <p><code>%name%</code> reads a scenario parameter, in keys and values. A value that is only <code>%name%</code> keeps the parameter's type. <code>--param customers=100000</code> overrides it from the command line.</p>
+   </div>
+   <div>
+    <div class="code"><div class="file"><span>fixtures/customers.yaml (example)</span><button class="copy" type="button">Copy</button></div><pre>crm.customer:
+  customer (template):
+    company: '&lt;company()&gt;'
+    category_id: '@crm.category.smb'
+  vip (template, extends customer):
+    category_id: '@crm.category.enterprise'
+  customer_{1..%customers%} (extends customer):
+    email: '&lt;unique().companyEmail()&gt;'
+  acme (extends vip):
+    email: contact@acme.test</pre></div>
+   </div>
+  </section>
+
+  <section class="plate new" id="runs">
+   <div>
+    <h2>Every run is recorded, so it can resume or be undone</h2>
+    <p>The ledger lives in the tool's own database (SQLite in <code>var/</code> by default, PostgreSQL in Docker). It keeps the request, the status of each entity, and each fixture written with its captured values and whether it already existed.</p>
+    <ul class="tight">
+     <li><b>Resume</b> runs a failed run again with the same scenario, target, seed and parameters. Completed entities are restored from the ledger and not written again. The failed entity is written again in <code>skip_existing</code> mode when it has a natural key, because API calls are not rolled back.</li>
+     <li><b>Teardown</b> deletes what a run created, in reverse write order. Records the run only found are kept.</li>
+     <li>Dry runs are not recorded.</li>
+    </ul>
+   </div>
+   <div>
+    <figure class="states">
+     <svg viewBox="0 0 640 210" role="img" aria-label="Run states: running ends as completed or failed; a failed run resumes to running; a completed or failed run can be torn down.">
+      <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <g style="color:var(--ink)" font-family="Hanken Grotesk, system-ui, sans-serif" font-size="14">
+       <g stroke="currentColor" stroke-width="1.6" fill="none" marker-end="url(#ar2)">
+        <path d="M150 60 L262 60"/>
+        <path d="M150 74 C 190 120, 220 150, 262 152"/>
+        <path d="M262 164 C 200 200, 110 190, 92 90"/>
+        <path d="M382 60 L480 60"/>
+        <path d="M382 152 C 430 150, 450 110, 480 76"/>
+       </g>
+       <g stroke="currentColor" stroke-width="1.6">
+        <rect x="30" y="38" width="120" height="44" rx="3" fill="var(--bg)"/>
+        <rect x="262" y="38" width="120" height="44" rx="3" fill="var(--bg)"/>
+        <rect x="262" y="130" width="120" height="44" rx="3" fill="var(--bg)"/>
+        <rect x="480" y="38" width="130" height="44" rx="3" fill="var(--plane2)"/>
+       </g>
+       <g font-weight="700" fill="currentColor" text-anchor="middle">
+        <text x="90" y="65">running</text><text x="322" y="65">completed</text><text x="322" y="157">failed</text><text x="545" y="65">torn down</text>
+       </g>
+       <g font-size="12.5" fill="var(--mute)" style="paint-order:stroke;stroke:var(--bg);stroke-width:5px">
+        <text x="160" y="50">all entities</text>
+        <text x="186" y="130">error</text>
+        <text x="120" y="200">mf:resume</text>
+        <text x="392" y="50">mf:teardown</text>
+       </g>
+      </g>
+     </svg>
+    </figure>
+    <div class="code" style="margin-top:14px"><div class="file"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>bin/console mf:load demo -t ci
+bin/console mf:runs                   <span class="cmt"># history</span>
+bin/console mf:runs 0193…             <span class="cmt"># entities of one run</span>
+bin/console mf:resume 0193…
+bin/console mf:teardown 0193… --force</pre></div>
+   </div>
+  </section>
+
+  <section class="plate new" id="live">
+   <div>
+    <h2>Live progress in the web UI</h2>
+    <p>The UI lists scenarios, shows their plan and queues runs on a Messenger worker. A run gets its id before it is queued, so its page subscribes right away.</p>
+    <p>A listener turns runner events into Turbo Streams on the Mercure topic <code>runs/&lt;id&gt;</code>, at most twice a second. Without a hub, the run goes on and a warning is logged once. The run page also has Resume and Tear down buttons; the history is at <code>/runs</code>.</p>
+   </div>
+   <div>
+    <div class="scroll"><table>
+     <thead><tr><th>#</th><th>Entity</th><th>Status</th><th style="text-align:right">Written</th></tr></thead>
+     <tbody>
+      <tr><td>1</td><td><code>iam.user</code></td><td>completed</td><td style="text-align:right;white-space:nowrap">10 / 10</td></tr>
+      <tr><td>2</td><td><code>crm.category</code></td><td>completed</td><td style="text-align:right;white-space:nowrap">4 / 4</td></tr>
+      <tr><td>3</td><td><code>crm.customer</code></td><td><b>running</b></td><td style="text-align:right;white-space:nowrap">32 / 51</td></tr>
+      <tr><td>4</td><td><code>crm.contact</code></td><td>pending</td><td style="text-align:right;white-space:nowrap">0 / 101</td></tr>
+     </tbody>
+    </table></div>
+    <p style="font-size:14px;color:var(--mute);margin-top:8px">The progress table of a run page, mid-run (sample values).</p>
+   </div>
+  </section>
+
+  <section class="plate" id="scale">
+   <div>
+    <h2>Built for 100k rows and more</h2>
+    <p>Fixtures are expanded lazily. The planner computes which fields references read, and the reference store keeps only those, about 0.5 KB per fixture. <code>reference_store: sqlite</code> (or <code>--store=sqlite</code>) moves them to a temporary file for runs in the millions.</p>
+    <p>Each fixture gets its own Faker seed, <code>crc32(seed|app.entity.key)</code>: the same seed gives the same data, and adding fixtures does not change the others.</p>
+   </div>
+   <div>
+    <div class="code"><div class="file"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>bin/console mf:load load-test --dry-run \
+  --param customers=1000000 --store=sqlite</pre></div>
+    <p>The <code>load-test</code> scenario writes 100k customers and 100k billing accounts. A dry run of 200k fixtures took about 2 s and 190 MB on a laptop.</p>
+   </div>
+  </section>
+
+  <section class="plate" id="safety">
+   <div>
+    <h2>Safe re-runs, guarded targets</h2>
+    <p>Write modes are <code>insert</code>, <code>upsert</code> and <code>skip_existing</code>, by natural key. The command line wins over the entity, which wins over the scenario. Truncation runs in reverse dependency order.</p>
+   </div>
+   <div>
+    <ul class="tight">
+     <li>An environment must declare <code>production</code>; <code>true</code> is always refused.</li>
+     <li>Every target host must match <code>allowed_hosts</code>, checked after connecting, OIDC issuers included.</li>
+     <li>Truncation needs <code>allow_truncate: true</code>.</li>
+     <li>Secrets come from <code>${ENV_VARS}</code>, never from the workspace.</li>
+     <li>Each entity commits per database connection, and an error stops the run.</li>
+    </ul>
+   </div>
+  </section>
+
+  <section class="plate" id="cli">
+   <div>
+    <h2>Command line</h2>
+    <p>All commands have an <code>mf:</code> alias. <code>--target</code> / <code>-t</code> selects the environment, because Symfony keeps <code>--env</code>.</p>
+   </div>
+   <div class="scroll"><table class="stack">
+    <thead><tr><th>Command</th><th>Does</th></tr></thead>
+    <tbody>
+     <tr><td data-l="Command"><code>mf:load &lt;scenario&gt;</code></td><td data-l="Does"><code>--dry-run --dump</code>, <code>--seed</code>, <code>--mode</code>, <code>--[no-]truncate</code>, <code>--batch-size</code>, <code>--param</code>, <code>--store</code></td></tr>
+     <tr><td data-l="Command"><code>mf:plan &lt;scenario&gt;</code></td><td data-l="Does">write order, dependencies, kept fields, deferred fields, lookups</td></tr>
+     <tr><td data-l="Command"><code>mf:validate</code></td><td data-l="Does">the whole workspace, with a CI exit code</td></tr>
+     <tr><td data-l="Command"><code>mf:runs [run]</code></td><td data-l="Does">recent runs, or the entities of one run</td></tr>
+     <tr><td data-l="Command"><code>mf:resume &lt;run&gt;</code></td><td data-l="Does">continue a failed run where it stopped</td></tr>
+     <tr><td data-l="Command"><code>mf:teardown &lt;run&gt;</code></td><td data-l="Does">delete what a run created</td></tr>
+    </tbody>
+   </table></div>
+  </section>
+
+ </div>
+</main>
+
+<footer class="band" style="border-top:1px solid var(--rule)">
+ <div class="wrap">
+  <p>PHP 8.4+, Symfony 8.2 (Console, HttpClient, Messenger, ExpressionLanguage, JsonPath, Mercure, UX Turbo), Doctrine DBAL 4, FakerPHP. Next on the roadmap: PostgreSQL <code>COPY</code> and <code>ON CONFLICT</code>, MongoDB and Kafka handlers, ledger pruning, PHAR packaging.</p>
+ </div>
+</footer>
+
+<script>
+{
+ for (const b of document.querySelectorAll('button.copy')) {
+  b.addEventListener('click', async () => {
+   const pre = b.closest('.code').querySelector('pre');
+   try { await navigator.clipboard.writeText(pre.innerText); b.textContent = 'Copied'; }
+   catch (e) { b.textContent = 'Select and copy'; }
+   setTimeout(() => { b.textContent = 'Copy'; }, 1600);
+  });
+ }
+}
+</script>
+</body>
+</html>

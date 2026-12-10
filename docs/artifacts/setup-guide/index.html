@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fixture setup guide</title>
+<meta name="claude:search" content="A step-by-step guide to setting up multi-faker fixtures for three targets: a SQL database, a REST API protected by an API key, and a REST API behind OAuth2 client credentials. Every configuration file is shown in full with real command output and web UI screenshots, from installation to loading, re-running, resuming a failed run and tearing data down. Reads like a printed assembly manual or a tutorial with a troubleshooting table.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE work: a tutorial a developer follows line by line, terminal open beside it
+   IDEA an assembly manual: the finished object drawn first, then numbered steps, each with its exact part (file)
+   PICTURE the three targets and the files that configure each, orders reading ids from the two others
+   COLOUR white / black, concrete planes, safety yellow for the one thing to change per step; night #1a1a19
+   TYPE Hanken Grotesk, system mono for files and terminals
+   LAYOUT steps as plates: explanation left, the file or output right; one column on phones */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111111,#ecebe6);--mute:light-dark(#55554f,#a9a8a1);--plane:light-dark(#e4e4e0,#262624);--plane2:light-dark(#d8d8d4,#30302d);--rule:light-dark(#c9c9c4,#3b3b38);--yel:#ffe600;--code:light-dark(#f3f3f0,#232321);--term:#141413;--termink:#e8e6df}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.4vw,52px);line-height:1.05;letter-spacing:-.02em;margin:0 0 12px;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(22px,2.4vw,30px);line-height:1.15;letter-spacing:-.015em;margin:0 0 12px;font-weight:700;text-wrap:balance;display:flex;gap:14px;align-items:baseline}
+h2 .n{flex:none;display:inline-grid;place-items:center;width:1.6em;height:1.6em;border-radius:50%;background:var(--ink);color:var(--bg);font-size:.8em}
+h3{font-size:17px;margin:18px 0 6px;font-weight:700}
+p{margin:0 0 12px;max-width:68ch}
+.lede{font-size:19px;color:var(--mute);max-width:62ch}
+.note{font-size:14px;color:var(--mute)}
+.hero{background:var(--plane);border-radius:4px;padding:12px;margin-top:20px}
+.diagram{overflow-x:auto}
+.diagram svg{display:block;width:100%;min-width:760px;height:auto}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--mute);margin-top:10px;max-width:80ch}
+.key{background:var(--yel);color:#111;padding:0 5px;border-radius:2px;font-weight:600}
+nav.scroll{display:flex;gap:4px 18px;white-space:nowrap;padding-block:12px;border-block:1px solid var(--rule);font-weight:600;font-size:15px;overflow-x:auto}
+nav.scroll a{color:var(--ink);text-decoration:none;padding:10px 0;flex:none}
+nav.scroll a:hover{text-decoration:underline}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;background:var(--bg);z-index:2}}
+.plate{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,4vw,56px);padding-block:clamp(28px,4vw,48px);border-bottom:1px solid var(--rule)}
+.plate.wide{grid-template-columns:minmax(0,1fr)}
+@media(max-width:860px){.plate{grid-template-columns:minmax(0,1fr)}}
+.code,.term{position:relative;border-radius:4px;margin:0 0 14px}
+.code{background:var(--code)}
+.term{background:var(--term);color:var(--termink)}
+.code pre,.term pre{margin:0;padding:14px 16px 16px;font:13px/1.5 ui-monospace,"SF Mono",Menlo,Consolas,monospace;overflow-x:auto;tab-size:2}
+.file{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px;padding:8px 8px 0 16px;font-weight:600}
+.code .file{color:var(--ink)}
+.term .file{color:#a9a8a1;font-weight:500}
+.file span{overflow-wrap:anywhere}
+button.copy{flex:none;font:600 13px "Hanken Grotesk",system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:3px;min-height:36px;padding:0 12px;cursor:pointer}
+.term button.copy{background:#26261f;color:var(--termink);border-color:#44443d}
+button.copy:focus-visible,nav a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+code{font:0.92em ui-monospace,"SF Mono",Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--rule)}
+th{font-weight:600;color:var(--mute);font-size:14px}
+ul.tight,ol.tight{margin:0 0 12px;padding-left:20px}
+ul.tight li,ol.tight li{margin-bottom:5px}
+.shot{border:1px solid var(--rule);border-radius:4px;overflow:hidden;background:#f6f6f4;margin-bottom:8px}
+.shot img{display:block;width:100%;height:auto}
+.callout{border-left:6px solid var(--yel);padding:4px 0 4px 14px;margin:0 0 14px}
+footer{color:var(--mute);font-size:14px}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:block;border:0;padding:2px 0}.stack td::before{content:attr(data-l);display:block;color:var(--mute);font-size:12px}}
+</style>
+</head>
+<body>
+<header class="band" style="padding-bottom:16px">
+ <div class="wrap">
+  <h1>Set up fixtures for a database, an API-key API and an OAuth API</h1>
+  <p class="lede">From an empty folder to 55 connected records in three systems: customers in SQL, products in a catalog API protected by an API key, and orders in an API behind OAuth2 client credentials. Every file is shown in full, and every output below is real.</p>
+  <figure class="hero">
+   <div class="diagram">
+   <svg viewBox="0 0 1000 300" role="img" aria-label="Three targets: the crm SQL database, the catalog API with an API key, and the orders API with OAuth2 client credentials. Orders read the customer id from the database and the product id and price from the catalog. Under each target, the files that configure it.">
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+    <g style="color:var(--ink)" font-family="Hanken Grotesk, system-ui, sans-serif">
+     <rect x="10" y="10" width="300" height="280" rx="3" fill="var(--plane2)"/>
+     <rect x="350" y="10" width="300" height="280" rx="3" fill="var(--plane2)"/>
+     <rect x="690" y="10" width="300" height="280" rx="3" fill="var(--plane2)"/>
+     <g font-size="15" font-weight="700" fill="currentColor"><text x="28" y="40">crm · SQL database</text><text x="368" y="40">catalog · REST, API key</text><text x="708" y="40">orders · REST, OAuth2</text></g>
+     <g font-size="12.5" fill="var(--mute)"><text x="28" y="60">PostgreSQL, MySQL or SQLite</text><text x="368" y="60">header X-Api-Key on every request</text><text x="708" y="60">token from client_id + client_secret</text></g>
+     <g stroke="currentColor" stroke-width="1.6">
+      <rect x="28" y="80" width="264" height="62" rx="3" fill="var(--bg)"/>
+      <rect x="368" y="80" width="226" height="62" rx="3" fill="var(--bg)"/>
+      <rect x="708" y="80" width="264" height="62" rx="3" fill="var(--bg)"/>
+     </g>
+     <g font-size="14"><text x="42" y="105" font-weight="700" fill="currentColor">crm.customer · 20</text><text x="42" y="126" font-size="12.5" fill="var(--mute)">INSERT, id from the table</text>
+      <text x="382" y="105" font-weight="700" fill="currentColor">catalog.product · 5</text><text x="382" y="126" font-size="12.5" fill="var(--mute)">POST /products, id from $.id</text>
+      <text x="722" y="105" font-weight="700" fill="currentColor">orders.order · 30</text><text x="722" y="126" font-size="12.5" fill="var(--mute)">POST /orders, id from Location</text></g>
+     <g stroke="currentColor" stroke-width="1.6" fill="none" marker-end="url(#ar)">
+      <path d="M708 128 C 560 170, 420 175, 294 128"/>
+      <path d="M708 104 L596 104"/>
+     </g>
+     <g font-size="12.5" fill="currentColor" style="paint-order:stroke;stroke:var(--plane2);stroke-width:5px"><text x="440" y="178">customer_id</text><text x="600" y="94">product_id, price</text></g>
+     <g font-family="ui-monospace, Menlo, monospace" font-size="12" fill="currentColor">
+      <text x="28" y="210">apps/crm.yaml</text><text x="28" y="232">environments/local.yaml  crm.db</text><text x="28" y="254">.env.local  CRM_DATABASE_URL</text><text x="28" y="276">fixtures/shop/10-customers.yaml</text>
+      <text x="368" y="210">apps/catalog.yaml</text><text x="368" y="232">environments/local.yaml  catalog.api</text><text x="368" y="254">.env.local  CATALOG_API_*</text><text x="368" y="276">fixtures/shop/20-products.yaml</text>
+      <text x="708" y="210">apps/orders.yaml</text><text x="708" y="232">environments/local.yaml  orders.api</text><text x="708" y="254">.env.local  ORDERS_*</text><text x="708" y="276">fixtures/shop/30-orders.yaml</text>
+     </g>
+     <g font-size="12.5" fill="var(--mute)"><text x="28" y="190">files</text><text x="368" y="190">files</text><text x="708" y="190">files</text></g>
+    </g>
+   </svg>
+   </div>
+   <figcaption>What you build in this guide. One scenario file, <code>scenarios/shop.yaml</code>, ties the three together, and one command loads it: <code>mf:load shop</code>. The planner reads the references in the fixtures and writes customers and products before orders. Outputs were captured on 10 December 2026 against practice versions of the two APIs (see the appendix); paths are shortened to <code>/Users/you</code>.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<div class="band" style="padding-block:0">
+ <div class="wrap">
+  <nav class="scroll" aria-label="Steps">
+   <a href="#install">1 Install</a><a href="#layout">2 Workspace</a><a href="#secrets">3 Secrets</a><a href="#sql">4 SQL app</a><a href="#apikey">5 API-key app</a><a href="#oauth">6 OAuth app</a><a href="#environment">7 Environment</a><a href="#scenario">8 Scenario</a><a href="#fixtures">9 Fixtures</a><a href="#check">10 Validate</a><a href="#dry">11 Dry run</a><a href="#load">12 Load</a><a href="#rerun">13 Re-run</a><a href="#history">14 Teardown</a><a href="#resume">15 Resume</a><a href="#ui">16 Web UI</a><a href="#trouble">Troubleshooting</a><a href="#real">Real systems</a><a href="#practice">Practice APIs</a>
+  </nav>
+ </div>
+</div>
+
+<main class="band" style="padding-top:4px">
+ <div class="wrap">
+
+  <section class="plate" id="install">
+   <div>
+    <h2><span class="n">1</span>Install multi-faker</h2>
+    <p>You need PHP 8.4.1 or later, Composer, and the PDO driver of your database: <code>pdo_pgsql</code>, <code>pdo_mysql</code> or <code>pdo_sqlite</code>.</p>
+    <p>Run the commands from your checkout of the multi-faker repository. The tool and your fixtures stay in separate folders: the fixtures are plain files you keep in their own Git repository.</p>
+   </div>
+   <div>
+    <div class="term"><div class="file"><span>Terminal, in the multi-faker checkout</span><button class="copy" type="button">Copy</button></div><pre>php -v                      # 8.4.1 or later
+php -m | grep -i pdo        # pdo_pgsql, pdo_mysql or pdo_sqlite
+composer install
+bin/console list multi-faker</pre></div>
+   </div>
+  </section>
+
+  <section class="plate" id="layout">
+   <div>
+    <h2><span class="n">2</span>Create the workspace</h2>
+    <p>A workspace is a folder with four sub-folders. <b>apps</b> describe each system and its entities. <b>environments</b> say where each connection points. <b>scenarios</b> choose which fixtures to load and how. <b>fixtures</b> hold the data.</p>
+    <p>Create it anywhere. The next step tells multi-faker where it is.</p>
+   </div>
+   <div>
+    <div class="term"><div class="file"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>mkdir -p ~/acme-fixtures/{apps,environments,scenarios,fixtures/shop}</pre></div>
+    <div class="code"><div class="file"><span>The finished workspace</span></div><pre>acme-fixtures/
+  apps/
+    crm.yaml              SQL database
+    catalog.yaml          REST API, API key
+    orders.yaml           REST API, OAuth2 client credentials
+  environments/
+    local.yaml            URLs and credentials, from environment variables
+  scenarios/
+    shop.yaml             which fixtures, seed, mode
+  fixtures/shop/
+    10-customers.yaml
+    20-products.yaml
+    30-orders.yaml</pre></div>
+   </div>
+  </section>
+
+  <section class="plate" id="secrets">
+   <div>
+    <h2><span class="n">3</span>Put locations and secrets in .env.local</h2>
+    <p>Create <code>.env.local</code> at the root of the multi-faker checkout. Git ignores it. Workspace files read these values with <code>${NAME}</code>, so no secret is ever committed with the fixtures.</p>
+    <ul class="tight">
+     <li><code>MULTI_FAKER_WORKSPACE</code>: the folder from step 2.</li>
+     <li><code>MULTI_FAKER_ENV</code>: the environment used when you don't pass <code>-t</code>.</li>
+     <li>A SQLite URL has four slashes before an absolute path: <code>sqlite:///</code> plus <code>/Users/…</code>.</li>
+    </ul>
+    <p class="note">The values here point at the practice APIs from the appendix. <a href="#real">Pointing at real systems</a> shows the PostgreSQL, MySQL and OIDC variants.</p>
+   </div>
+   <div>
+    <div class="code"><div class="file"><span>.env.local (multi-faker checkout)</span><button class="copy" type="button">Copy</button></div><pre>MULTI_FAKER_WORKSPACE=/Users/you/acme-fixtures
+MULTI_FAKER_ENV=local
+
+CRM_DATABASE_URL=sqlite:////Users/you/acme-data/crm.sqlite
+CATALOG_API_URL=http://127.0.0.1:8099/catalog
+CATALOG_API_KEY=cat_test_123
+ORDERS_API_URL=http://127.0.0.1:8099/orders/api
+ORDERS_TOKEN_URL=http://127.0.0.1:8099/oauth/token
+ORDERS_CLIENT_ID=multi-faker
+ORDERS_CLIENT_SECRET=orders-secret</pre></div>
+   </div>
+  </section>
+
+  <section class="plate" id="sql">
+   <div>
+    <h2><span class="n">4</span>The SQL app: crm</h2>
+    <p>multi-faker writes into existing tables: it never creates them. Create the table first, as your application's migrations would.</p>
+    <p>In the app file, <code>type: dbal</code> makes the connection a SQL database. The entity maps fixture fields to the table. <code>natural_key</code> tells multi-faker how to recognise a row that already exists. It is needed to re-run safely (step 13).</p>
+    <p>The table generates <code>id</code>. multi-faker reads it back after the insert (<code>RETURNING</code>, or a select by natural key on MySQL and SQLite), so other fixtures can reference it.</p>
+   </div>
+   <div>
+    <div class="code"><div class="file"><span>crm schema (SQLite, as used here)</span><button class="copy" type="button">Copy</button></div><pre>CREATE TABLE customer (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email VARCHAR(180) NOT NULL UNIQUE,
+    first_name VARCHAR(100) NOT NULL,
+    last_name VARCHAR(100) NOT NULL,
+    city VARCHAR(100),
+    created_at DATETIME NOT NULL
+);</pre></div>
+    <div class="term"><div class="file"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>mkdir -p ~/acme-data
+sqlite3 ~/acme-data/crm.sqlite &lt; crm-schema.sql</pre></div>
+    <div class="code"><div class="file"><span>acme-fixtures/apps/crm.yaml</span><button class="copy" type="button">Copy</button></div><pre># CRM: we write straight into its SQL database.
+description: Customer database (SQL)
+
+connections:
+  db:
+    type: dbal              # PostgreSQL, MySQL/MariaDB or SQLite
+
+entities:
+  customer:
+    natural_key: [email]    # how to recognise an existing row (skip_existing, upsert)
+    connection: db
+    table: customer
+    columns:                # fixture field =&gt; column, when names differ
+      firstName: first_name
+      lastName: last_name</pre></div>
+   </div>
+  </section>
+
+  <section class="plate" id="apikey">
+   <div>
+    <h2><span class="n">5</span>The API-key app: catalog</h2>
+    <p><code>type: rest</code> sends one JSON request per fixture. The authentication is not in this file: it belongs to the environment (step 7), because each environment has its own key.</p>
+    <ul class="tight">
+     <li><code>endpoint</code> is relative to the connection's <code>base_uri</code>.</li>
+     <li><code>identifier_path</code> is a JSONPath to the new id in the response.</li>
+     <li><code>capture</code> keeps other response values, here the currency the API adds.</li>
+     <li><code>lookup</code> finds an existing product by its natural key. <code>{sku}</code> takes the fixture's value.</li>
+     <li><code>delete</code> is used by teardown (step 14).</li>
+    </ul>
+   </div>
+   <div>
+    <div class="code"><div class="file"><span>What the catalog API returns for POST /products</span></div><pre>{
+  "id": "prd_0002",
+  "sku": "SKU-2",
+  "name": "Oak lamp",
+  "price": 155.58,
+  "currency": "EUR"
+}</pre></div>
+    <div class="code"><div class="file"><span>acme-fixtures/apps/catalog.yaml</span><button class="copy" type="button">Copy</button></div><pre># Catalog: a REST API protected by an API key.
+description: Product catalog (REST, API key)
+
+connections:
+  api:
+    type: rest
+
+entities:
+  product:
+    natural_key: [sku]
+    connection: api
+    endpoint: /products                 # POST {base_uri}/products with the fixture as JSON
+    # The API answers {"id": "prd_0001", "currency": "EUR", ...}
+    identifier_path: '$.id'             # where the new id is (this is the default for identifier "id")
+    capture:
+      currency: '$.currency'            # also keep a value the API sets itself
+    lookup:                             # used by --mode=skip_existing and upsert
+      endpoint: '/products?sku={sku}'
+      items_path: '$.items[*]'
+    delete:
+      endpoint: '/products/{id}'        # used by mf:teardown</pre></div>
+   </div>
+  </section>
+
+  <section class="plate" id="oauth">
+   <div>
+    <h2><span class="n">6</span>The OAuth app: orders</h2>
+    <p>This API answers <code>201 Created</code> with an empty body and the new order's URL in the <code>Location</code> header. <code>header:Location | basename</code> reads the header and keeps its last path segment: <code>ord_0006</code>.</p>
+    <p>Here too the authentication is set in the environment. multi-faker asks the token endpoint for a token, caches it until 30 s before it expires, and asks again once after a <code>401</code>.</p>
+   </div>
+   <div>
+    <div class="code"><div class="file"><span>What the orders API returns for POST /orders</span></div><pre>HTTP/1.1 201 Created
+Location: /orders/api/orders/ord_0006
+Content-Type: application/json
+
+{"status":"created"}</pre></div>
+    <div class="code"><div class="file"><span>acme-fixtures/apps/orders.yaml</span><button class="copy" type="button">Copy</button></div><pre># Orders: a REST API behind OAuth2 client credentials.
+description: Order management (REST, OAuth2 client credentials)
+
+connections:
+  api:
+    type: rest
+
+entities:
+  order:
+    natural_key: [reference]
+    connection: api
+    endpoint: /orders
+    # The API answers 201 with an empty body and "Location: /orders/api/orders/ord_0007".
+    identifier_path: 'header:Location | basename'
+    lookup:
+      endpoint: '/orders?reference={reference}'
+      items_path: '$[*]'
+    delete:
+      endpoint: '/orders/{id}'</pre></div>
+   </div>
+  </section>
+
+  <section class="plate" id="environment">
+   <div>
+    <h2><span class="n">7</span>The environment file</h2>
+    <p>One file per place you load into: <code>local</code>, <code>ci</code>, <code>staging</code>. Connections are named <code>&lt;app&gt;.&lt;connection&gt;</code>.</p>
+    <ul class="tight">
+     <li><code>production: false</code> is required. <code>true</code> is always refused.</li>
+     <li>Every host the run connects to must match <code>allowed_hosts</code>, the token endpoint included. Wildcards work: <code>'*.staging.acme.internal'</code>.</li>
+     <li><code>type: api_key</code> sends <code>key</code> in the <code>header</code> you name.</li>
+     <li><code>type: client_credentials</code> needs <code>token_endpoint</code>, or <code>issuer</code> to discover it. Add <code>scope</code> or <code>audience</code> if your server asks for them, and <code>client_auth: basic</code> if it wants the credentials in an <code>Authorization</code> header.</li>
+    </ul>
+   </div>
+   <div>
+    <div class="code"><div class="file"><span>acme-fixtures/environments/local.yaml</span><button class="copy" type="button">Copy</button></div><pre># Where each connection points on my machine. Secrets come from environment variables (.env.local).
+production: false
+allowed_hosts: [localhost, 127.0.0.1]   # every target host must match, or the run is refused
+allow_truncate: true
+
+connections:
+  crm.db:
+    url: '${CRM_DATABASE_URL}'
+
+  catalog.api:
+    base_uri: '${CATALOG_API_URL}'
+    auth:
+      type: api_key
+      header: X-Api-Key                 # the default; change it if your API uses another header
+      key: '${CATALOG_API_KEY}'
+
+  orders.api:
+    base_uri: '${ORDERS_API_URL}'
+    auth:
+      type: client_credentials
+      token_endpoint: '${ORDERS_TOKEN_URL}'   # or issuer: https://sso.example.com/realms/acme (OIDC discovery)
+      client_id: '${ORDERS_CLIENT_ID}'
+      client_secret: '${ORDERS_CLIENT_SECRET}'
+      # scope: orders:write</pre></div>
+   </div>
+  </section>
+
+  <section class="plate" id="scenario">
+   <div>
+    <h2><span class="n">8</span>The scenario</h2>
+    <p>A scenario is what you run. It lists the fixture files, fixes the seed (the same seed gives the same data), and sets defaults you can override on the command line.</p>
+    <p><code>truncate</code> empties tables before loading, in reverse dependency order. It needs <code>allow_truncate: true</code> in the environment. APIs cannot be emptied, so only the CRM table is listed.</p>
+   </div>
+   <div>
+    <div class="code"><div class="file"><span>acme-fixtures/scenarios/shop.yaml</span><button class="copy" type="button">Copy</button></div><pre>description: Customers in the CRM, products in the catalog, orders that reference both.
+seed: 42                    # same seed =&gt; same data on every run
+locale: fr_FR               # Faker locale for names, addresses...
+fixtures:
+  - fixtures/shop/*.yaml
+parameters:
+  customers: 20             # override with --param customers=500
+mode: insert
+truncate: [crm.customer]    # empty the CRM table first (APIs cannot be truncated)</pre></div>
+   </div>
+  </section>
+
+  <section class="plate" id="fixtures">
+   <div>
+    <h2><span class="n">9</span>The fixtures</h2>
+    <p>Each file maps <code>&lt;app&gt;.&lt;entity&gt;</code> to fixtures. A key with a range, <code>customer_{1..20}</code>, makes one fixture per value; <code>{current}</code> is that value.</p>
+    <ul class="tight">
+     <li><code>%customers%</code> reads the scenario parameter.</li>
+     <li><code>&lt;safeEmail()&gt;</code> calls Faker. <code>unique()</code> avoids duplicates.</li>
+     <li><code>@crm.customer.*</code> is the id of a random customer. The same seed always picks the same one.</li>
+     <li>A field starting with <code>_</code> is computed but never sent. Here <code>_product</code> picks one product, so that the order's <code>product_id</code> and <code>unit_price</code> come from the same product.</li>
+     <li><code>ref("catalog.product", key)</code> returns that fixture: <code>.id()</code> is its identifier, <code>.price</code> any of its fields.</li>
+    </ul>
+    <p>File names only set the reading order. The write order comes from the references.</p>
+   </div>
+   <div>
+    <div class="code"><div class="file"><span>acme-fixtures/fixtures/shop/10-customers.yaml</span><button class="copy" type="button">Copy</button></div><pre>crm.customer:
+  customer_{1..%customers%}:
+    email: '&lt;unique().safeEmail()&gt;'
+    firstName: '&lt;firstName()&gt;'
+    lastName: '&lt;lastName()&gt;'
+    city: '&lt;city()&gt;'
+    created_at: '&lt;dateTimeBetween("-1 year")&gt;'</pre></div>
+    <div class="code"><div class="file"><span>acme-fixtures/fixtures/shop/20-products.yaml</span><button class="copy" type="button">Copy</button></div><pre>catalog.product:
+  product_{1..5}:
+    sku: 'SKU-{current}'
+    name: '&lt;randomElement(["Oak", "Walnut", "Steel", "Linen"])&gt; &lt;randomElement(["chair", "desk", "lamp", "shelf"])&gt;'
+    price: '&lt;randomFloat(2, 20, 400)&gt;'</pre></div>
+    <div class="code"><div class="file"><span>acme-fixtures/fixtures/shop/30-orders.yaml</span><button class="copy" type="button">Copy</button></div><pre>orders.order:
+  order_{1..30}:
+    reference: 'ORD-{current}'
+    # Ids generated by two other systems:
+    customer_id: '@crm.customer.*'                       # a random customer row id (SQL)
+    _product: '=(current() % 5) + 1'                     # "_" fields are computed, never sent
+    product_id: '=ref("catalog.product", "product_" ~ self._product).id()'
+    unit_price: '=ref("catalog.product", "product_" ~ self._product).price'
+    quantity: '&lt;numberBetween(1, 4)&gt;'
+    ordered_at: '&lt;dateTimeBetween("-6 months")&gt;'</pre></div>
+   </div>
+  </section>
+
+  <section class="plate" id="check">
+   <div>
+    <h2><span class="n">10</span>Validate, then read the plan</h2>
+    <p><code>mf:validate</code> checks every file, without connecting to anything. Run it in CI: it exits with an error code when something is wrong.</p>
+    <p><code>mf:plan</code> shows the write order the planner found. Orders come last because they reference both other entities. <b>Kept for references</b> lists the fields held in memory for other fixtures to read.</p>
+   </div>
+   <div>
+    <div class="term"><div class="file"><span>Terminal</span></div><pre><span style="color:#ffe600">$ bin/console mf:validate</span><span style="color:#a9a8a1"></span>
+Workspace /Users/you/acme-fixtures
+==================================
+
+Apps
+----
+
+ ----------------- ------------- -------------
+  Entity            Connections   Natural key
+ ----------------- ------------- -------------
+  catalog.product   catalog.api   sku
+  crm.customer      crm.db        email
+  orders.order      orders.api    reference
+ ----------------- ------------- -------------
+
+Environments
+------------
+
+ ✔ local
+
+Scenarios (against "local")
+---------------------------
+
+ ✔ shop: 55 fixtures, 3 entities
+
+ [OK] Workspace is valid.</pre></div>
+    <div class="term"><div class="file"><span>Terminal</span></div><pre><span style="color:#ffe600">$ bin/console mf:plan shop</span><span style="color:#a9a8a1"></span>
+Scenario "shop" → environment "local"
+=====================================
+
+ Customers in the CRM, products in the catalog, orders that reference both.
+ --- ----------------- ---------- ------------------ ------------- ------------------------------- ---------------------
+  #   Entity            Fixtures   Mode               Connections   Depends on                      Kept for references
+ --- ----------------- ---------- ------------------ ------------- ------------------------------- ---------------------
+  1   crm.customer      20         insert +truncate   crm.db                                        id
+  2   catalog.product   5          insert             catalog.api                                   all
+  3   orders.order      30         insert             orders.api    crm.customer, catalog.product   id
+ --- ----------------- ---------- ------------------ ------------- ------------------------------- ---------------------
+
+ ---------------------- ---------------------------------
+  Seed                   42
+  Batch size             500
+  Total fixtures         55
+  Connections            crm.db, catalog.api, orders.api
+  Deferred fields        none
+  Looked up in targets   none
+ ---------------------- ---------------------------------</pre></div>
+   </div>
+  </section>
+
+  <section class="plate" id="dry">
+   <div>
+    <h2><span class="n">11</span>Dry run</h2>
+    <p><code>--dry-run</code> evaluates every fixture and resolves every reference without writing anything. <code>--dump</code> prints the first records. Values that only the target can produce show as <code>dry-run:…</code>.</p>
+    <p>Note <code>_product</code> in the order: it is computed, and it is not sent to the API.</p>
+    <p class="callout">A dry run does not connect to anything. Wrong credentials and hosts that <code>allowed_hosts</code> refuses only show up on a real run.</p>
+   </div>
+   <div>
+    <div class="term"><div class="file"><span>Terminal</span></div><pre><span style="color:#ffe600">$ bin/console mf:load shop --dry-run --dump</span><span style="color:#a9a8a1"></span>
+ crm.customer (insert)
+ 20/20 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100% &lt; 1 ms 26.0 MiB
+   crm.customer.customer_1 {"email":"olaine@example.org","firstName":"Henri","lastName":"Letellier","city":"Dumont","created_at":"2026-05-10T17:14:18+00:00","id":"dry-run:crm.customer.customer_1.id"}
+   crm.customer.customer_2 {"email":"jacques.klein@example.net","firstName":"Arthur","lastName":"Dias","city":"Martins","created_at":"2026-12-09T10:15:38+00:00","id":"dry-run:crm.customer.customer_2.id"}
+   crm.customer.customer_3 {"email":"delattre.audrey@example.net","firstName":"Clémence","lastName":"Michel","city":"Descamps","created_at":"2026-03-12T09:49:20+00:00","id":"dry-run:crm.customer.customer_3.id"}
+ catalog.product (insert)
+ 5/5 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100% &lt; 1 ms 26.0 MiB
+   catalog.product.product_1 {"sku":"SKU-1","name":"Walnut chair","price":257.93,"currency":"dry-run:catalog.product.product_1.currency","id":"dry-run:catalog.product.product_1.id"}
+   catalog.product.product_2 {"sku":"SKU-2","name":"Oak lamp","price":155.58,"currency":"dry-run:catalog.product.product_2.currency","id":"dry-run:catalog.product.product_2.id"}
+   catalog.product.product_3 {"sku":"SKU-3","name":"Walnut shelf","price":74.29,"currency":"dry-run:catalog.product.product_3.currency","id":"dry-run:catalog.product.product_3.id"}
+ orders.order (insert)
+ 30/30 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100% &lt; 1 ms 26.0 MiB
+   orders.order.order_1 {"reference":"ORD-1","customer_id":"dry-run:crm.customer.customer_20.id","_product":2,"product_id":"dry-run:catalog.product.product_2.id","unit_price":155.58,"quantity":2,"ordered_at":"2026-06-15T20:16:25+00:00","id":"dry-run:orders.order.order_1.id"}
+   orders.order.order_2 {"reference":"ORD-2","customer_id":"dry-run:crm.customer.customer_1.id","_product":3,"product_id":"dry-run:catalog.product.product_3.id","unit_price":74.29,"quantity":3,"ordered_at":"2026-10-17T16:37:05+00:00","id":"dry-run:orders.order.order_2.id"}
+   orders.order.order_3 {"reference":"ORD-3","customer_id":"dry-run:crm.customer.customer_14.id","_product":4,"product_id":"dry-run:catalog.product.product_4.id","unit_price":156.51,"quantity":3,"ordered_at":"2026-08-01T03:27:39+00:00","id":"dry-run:orders.order.order_3.id"}
+
+ [OK] Evaluated (dry run) 55 fixtures of "shop" into "local" in 0.0s (seed 42).</pre></div>
+   </div>
+  </section>
+
+  <section class="plate" id="load">
+   <div>
+    <h2><span class="n">12</span>Load, then check each system</h2>
+    <p>The run writes entity by entity, in batches, and prints a run id at the end. Keep it: teardown and history use it.</p>
+    <p>The order holds ids that two other systems generated: customer <code>20</code> from the SQL table, product <code>prd_0002</code> from the catalog, and its price copied from that product.</p>
+   </div>
+   <div>
+    <div class="term"><div class="file"><span>Terminal</span></div><pre><span style="color:#ffe600">$ bin/console mf:load shop</span><span style="color:#a9a8a1"></span>
+ crm.customer (insert)
+ 20/20 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100% &lt; 1 ms 28.0 MiB
+ catalog.product (insert)
+ 5/5 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100% &lt; 1 ms 28.0 MiB
+ orders.order (insert)
+ 30/30 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100% &lt; 1 ms 28.0 MiB
+ [OK] Loaded 55 fixtures of "shop" into "local" in 0.1s (seed 42).
+
+ Run 01a2601a-eff4-7a9d-a36e-11776ad00ac3: bin/console mf:teardown 01a2601a-eff4-7a9d-a36e-11776ad00ac3 deletes what it created.</pre></div>
+    <div class="term"><div class="file"><span>Terminal</span></div><pre><span style="color:#ffe600">$ sqlite3 -header -column ~/acme-data/crm.sqlite "SELECT id, email, first_name, last_name, city FROM customer LIMIT 4"</span><span style="color:#a9a8a1"></span>
+id  email                         first_name  last_name  city
+--  ----------------------------  ----------  ---------  --------
+1   olaine@example.org            Henri       Letellier  Dumont
+2   jacques.klein@example.net     Arthur      Dias       Martins
+3   delattre.audrey@example.net   Clémence    Michel     Descamps
+4   briand.josephine@example.net  Guillaume   Couturier  Hamon</pre></div>
+    <div class="term"><div class="file"><span>Terminal</span></div><pre><span style="color:#ffe600">$ curl -H 'X-Api-Key: cat_test_123' 'http://127.0.0.1:8099/catalog/products?sku=SKU-2'</span><span style="color:#a9a8a1"></span>
+{"items":[{"id":"prd_0002","sku":"SKU-2","name":"Oak lamp","price":155.58,"currency":"EUR"}],"count":1}</pre></div>
+    <div class="code"><div class="file"><span>The first order, as the orders API stored it</span></div><pre>{
+  "id": "ord_0006",
+  "reference": "ORD-1",
+  "customer_id": 20,
+  "product_id": "prd_0002",
+  "unit_price": 155.58,
+  "quantity": 2,
+  "ordered_at": "2026-06-15T20:16:25+00:00"
+}</pre></div>
+   </div>
+  </section>
+
+  <section class="plate" id="rerun">
+   <div>
+    <h2><span class="n">13</span>Run it again</h2>
+    <p>The same command a second time fails. The CRM table is truncated and refilled, but the catalog refuses product SKUs that already exist, and APIs cannot be truncated.</p>
+    <p>To re-run safely, use <code>--mode=skip_existing</code>. Each record is looked up by its natural key: found records are kept and their ids captured, and missing ones are created. Add <code>--no-truncate</code> so the CRM rows keep their ids.</p>
+    <p>To start again from nothing instead, tear the first run down (step 14), then load.</p>
+   </div>
+   <div>
+    <div class="term"><div class="file"><span>Terminal</span></div><pre><span style="color:#ffe600">$ bin/console mf:load shop</span><span style="color:#a9a8a1">   # a second time</span>
+ crm.customer (insert)
+ 20/20 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100% &lt; 1 ms 26.0 MiB
+ catalog.product (insert)
+
+ [ERROR] catalog.product.product_1: POST /products returned HTTP 409: {"error":"sku already exists"}</pre></div>
+    <div class="term"><div class="file"><span>Terminal</span></div><pre><span style="color:#ffe600">$ bin/console mf:load shop --mode=skip_existing --no-truncate</span><span style="color:#a9a8a1"></span>
+ crm.customer (skip_existing)
+ 20/20 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100% &lt; 1 ms 26.0 MiB
+ catalog.product (skip_existing)
+ 5/5 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100% &lt; 1 ms 28.0 MiB
+ orders.order (skip_existing)
+ 30/30 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100% &lt; 1 ms 28.0 MiB
+ [OK] Loaded 55 fixtures of "shop" into "local" in 0.0s (seed 42), 55 already existed.
+
+ Run 01a2601a-f144-7eec-8a9f-548f3f95785b: bin/console mf:teardown 01a2601a-f144-7eec-8a9f-548f3f95785b deletes what it created.</pre></div>
+   </div>
+  </section>
+
+  <section class="plate" id="history">
+   <div>
+    <h2><span class="n">14</span>History and teardown</h2>
+    <p>Every run except dry runs is recorded in the tool's own database, a SQLite file in the checkout's <code>var/</code> folder. <code>mf:runs</code> lists the runs; with a run id, it shows each entity.</p>
+    <p><code>mf:teardown</code> deletes what a run created, in reverse order: orders, then products, then customers. It never deletes records the run only found. The second run above found everything, so its teardown would delete nothing. Without <code>--force</code>, it asks for confirmation.</p>
+    <p>REST entities need a <code>delete</code> endpoint (step 5). A <code>404</code> counts as already deleted.</p>
+   </div>
+   <div>
+    <div class="term"><div class="file"><span>Terminal</span></div><pre><span style="color:#ffe600">$ bin/console mf:runs</span><span style="color:#a9a8a1"></span>
+ -------------------------------------- ---------- -------- ----------- ---------- ---------------------
+  Run                                    Scenario   Target   Status      Fixtures   Started
+ -------------------------------------- ---------- -------- ----------- ---------- ---------------------
+  01a2601a-f144-7eec-8a9f-548f3f95785b   shop       local    completed   55         2026-12-10 13:18:28
+  01a2601a-eff4-7a9d-a36e-11776ad00ac3   shop       local    completed   55         2026-12-10 13:18:27
+ -------------------------------------- ---------- -------- ----------- ---------- ---------------------</pre></div>
+    <div class="term"><div class="file"><span>Terminal</span></div><pre><span style="color:#ffe600">$ bin/console mf:runs 01a2601a-eff4-…</span><span style="color:#a9a8a1"></span>
+Run 01a2601a-eff4-7a9d-a36e-11776ad00ac3: shop into local (seed 42), completed
+==============================================================================
+
+ ----------------- ----------- -------- --------- ----------
+  Entity            Status      Mode     Written   Fixtures
+ ----------------- ----------- -------- --------- ----------
+  crm.customer      completed   insert   20        20
+  catalog.product   completed   insert   5         5
+  orders.order      completed   insert   30        30
+ ----------------- ----------- -------- --------- ----------</pre></div>
+    <div class="term"><div class="file"><span>Terminal</span></div><pre><span style="color:#ffe600">$ bin/console mf:teardown 01a2601a-eff4-… --force</span><span style="color:#a9a8a1"></span>
+ orders.order: 30 deleted
+ catalog.product: 5 deleted
+ crm.customer: 20 deleted
+
+ [OK] Deleted 55 fixtures of run 01a2601a-eff4-7a9d-a36e-11776ad00ac3.</pre></div>
+    <div class="term"><div class="file"><span>Afterwards, in the three systems</span></div><pre>0 products 0 orders
+0 customers</pre></div>
+   </div>
+  </section>
+
+  <section class="plate" id="resume">
+   <div>
+    <h2><span class="n">15</span>When a run fails: fix, then resume</h2>
+    <p>Here the orders client secret was wrong. Customers and products were written and committed; orders failed on the token request. <code>mf:runs &lt;id&gt;</code> shows where the run stopped.</p>
+    <ol class="tight">
+     <li>Fix the cause: here, <code>ORDERS_CLIENT_SECRET</code> in <code>.env.local</code>.</li>
+     <li>Run <code>mf:resume &lt;id&gt;</code>. It reuses the scenario, target, seed and parameters of the failed run.</li>
+    </ol>
+    <p>Completed entities are not written again: their ids come back from the history, so orders still reference the right customers and products. The failed entity is written in <code>skip_existing</code> mode, because an API may have accepted part of a batch before the error.</p>
+   </div>
+   <div>
+    <div class="term"><div class="file"><span>Terminal</span></div><pre><span style="color:#ffe600">$ bin/console mf:load shop</span><span style="color:#a9a8a1">   # wrong ORDERS_CLIENT_SECRET</span>
+ crm.customer (insert)
+ 20/20 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100% &lt; 1 ms 26.0 MiB
+ catalog.product (insert)
+ 5/5 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100% &lt; 1 ms 28.0 MiB
+ orders.order (insert)
+
+ [ERROR] OIDC client_credentials token request to http://127.0.0.1:8099/oauth/token failed (HTTP 401):
+         {"error":"invalid_client"}</pre></div>
+    <div class="term"><div class="file"><span>Terminal</span></div><pre><span style="color:#ffe600">$ bin/console mf:runs 01a2601a-f393-…</span><span style="color:#a9a8a1"></span>
+Run 01a2601a-f393-7a81-bbee-3fed85312f6e: shop into local (seed 42), failed
+===========================================================================
+
+ ----------------- ----------- -------- --------- ----------
+  Entity            Status      Mode     Written   Fixtures
+ ----------------- ----------- -------- --------- ----------
+  crm.customer      completed   insert   20        20
+  catalog.product   completed   insert   5         5
+  orders.order      failed      insert   0         30
+ ----------------- ----------- -------- --------- ----------
+
+ [ERROR] OIDC client_credentials token request to http://127.0.0.1:8099/oauth/token failed (HTTP 401):
+         {"error":"invalid_client"}</pre></div>
+    <div class="term"><div class="file"><span>Terminal</span></div><pre><span style="color:#ffe600">$ bin/console mf:resume 01a2601a-f393-…</span><span style="color:#a9a8a1">   # secret fixed</span>
+ crm.customer (20 restored from the ledger)
+ catalog.product (5 restored from the ledger)
+ orders.order (skip_existing)
+ 30/30 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100% &lt; 1 ms 26.0 MiB
+ [OK] Loaded 30 fixtures of "shop" into "local" in 0.0s (seed 42), 25 restored from the failed run.
+
+ Run 01a2601a-f393-7a81-bbee-3fed85312f6e: bin/console mf:teardown 01a2601a-f393-7a81-bbee-3fed85312f6e deletes what it created.</pre></div>
+   </div>
+  </section>
+
+  <section class="plate" id="ui">
+   <div>
+    <h2><span class="n">16</span>The web UI</h2>
+    <p>The UI reads the same workspace and <code>.env.local</code>. Start it with Docker (<code>make up</code>, then <code>http://localhost:8080</code>) or with PHP's built-in server.</p>
+    <ul class="tight">
+     <li><b>Scenario page</b>: the plan for the chosen target, and a form that queues a run.</li>
+     <li><b>Runs</b>: the same history as <code>mf:runs</code>.</li>
+     <li><b>Run page</b>: progress per entity, updated live while a worker runs it, with Resume and Tear down buttons.</li>
+    </ul>
+    <p>Runs launched from the UI are processed by a worker: <code>bin/console messenger:consume async</code> (the <code>worker</code> container in Docker). Live progress needs the Mercure hub from <code>compose.yaml</code>. Without it, reload the page to see progress.</p>
+    <div class="term"><div class="file"><span>Terminal, without Docker</span><button class="copy" type="button">Copy</button></div><pre>php -S 127.0.0.1:8000 -t public public/index.php
+bin/console messenger:consume async    # in a second terminal</pre></div>
+   </div>
+   <div>
+    <figure><div class="shot"><img src="shots/scenario.png" alt="Scenario page for shop: target local, 55 fixtures, seed 42, a table with crm.customer, catalog.product and orders.order in write order, and a Load into local button." width="1280" height="450"></div><figcaption>/scenarios/shop: the plan, and the form that queues a run.</figcaption></figure>
+    <figure style="margin-top:16px"><div class="shot"><img src="shots/runs.png" alt="Runs page listing three runs of shop into local, two completed and one torn down." width="1280" height="290"></div><figcaption>/runs: the first run is torn down, the resumed run completed.</figcaption></figure>
+    <figure style="margin-top:16px"><div class="shot"><img src="shots/run.png" alt="Run page of the resumed run: three entities completed, orders.order in skip_existing mode, and a Tear down button." width="1280" height="390"></div><figcaption>/runs/&lt;id&gt;: the resumed run. Orders were written in skip_existing mode.</figcaption></figure>
+   </div>
+  </section>
+
+  <section class="plate wide" id="trouble">
+   <div>
+    <h2>Troubleshooting</h2>
+    <p>Real messages from this walkthrough, and what fixes them.</p>
+    <div class="scroll"><table class="stack">
+     <thead><tr><th>Message</th><th>Cause and fix</th></tr></thead>
+     <tbody>
+      <tr><td data-l="Message"><code>invalid expression "faker.ucfirst(word())": The function "word" does not exist</code></td><td data-l="Cause and fix">Inside <code>&lt;…&gt;</code>, only the outer call goes to Faker. Nested calls are not prefixed with <code>faker.</code>. Write <code>&lt;word()&gt;</code> alone, or a full expression: <code>=faker.word()</code>.</td></tr>
+<tr><td data-l="Message"><code>invalid expression "sprintf("ORD-%04d", current())": The function "sprintf" does not exist</code></td><td data-l="Cause and fix">Expressions use Symfony ExpressionLanguage, not PHP. Use <code>ORD-{current}</code>, the <code>~</code> concatenation operator, or a PHP fixture file with a closure.</td></tr>
+<tr><td data-l="Message"><code>catalog.product.product_1: POST /products returned HTTP 409: {"error":"sku already exists"}</code></td><td data-l="Cause and fix">The record already exists and the API refuses duplicates. Re-run with <code>--mode=skip_existing</code> (step 13), or tear down the previous run first (step 14).</td></tr>
+<tr><td data-l="Message"><code>catalog.product.product_1: GET /products?sku=SKU-1 returned HTTP 401: {"error":"invalid or missing X-Api-Key"}</code></td><td data-l="Cause and fix">Wrong or missing API key. Check <code>CATALOG_API_KEY</code> and the <code>header</code> name in the environment file.</td></tr>
+<tr><td data-l="Message"><code>OIDC client_credentials token request to http://127.0.0.1:8099/oauth/token failed (HTTP 401): {"error":"invalid_client"}</code></td><td data-l="Cause and fix">The token server refused the client. Check <code>ORDERS_CLIENT_ID</code> and <code>ORDERS_CLIENT_SECRET</code>; try <code>client_auth: basic</code> if the server wants an <code>Authorization</code> header. Then <code>mf:resume</code> (step 15).</td></tr>
+<tr><td data-l="Message"><code>Connection "catalog.api" targets host "localhost.example.com", which environment "local" does not allow (allowed_hosts: localhost, 127.0.0.1).</code></td><td data-l="Cause and fix">The URL points at a host the environment does not allow. Fix the URL, or add the host to <code>allowed_hosts</code>. Checked on real runs only.</td></tr>
+<tr><td data-l="Message"><code>/Users/you/acme-fixtures/environments/local.yaml: environment variable "ORDERS_CLIENT_SECRET" is not set (use "${ORDERS_CLIENT_SECRET:-default}" to provide a default).</code></td><td data-l="Cause and fix">A <code>${NAME}</code> in the environment file has no value. Add it to <code>.env.local</code>, or give a default: <code>${NAME:-value}</code>.</td></tr>
+     </tbody>
+    </table></div>
+   </div>
+  </section>
+
+  <section class="plate" id="real">
+   <div>
+    <h2>Pointing at real systems</h2>
+    <p>Only <code>.env.local</code> and <code>allowed_hosts</code> change. Make one environment file per place (<code>ci.yaml</code>, <code>staging.yaml</code>) and pick it with <code>-t</code>: <code>bin/console mf:load shop -t staging</code>.</p>
+    <ul class="tight">
+     <li>PostgreSQL: <code>postgresql://user:pass@db.acme.internal:5432/crm?serverVersion=16&amp;charset=utf8</code></li>
+     <li>MySQL: <code>mysql://user:pass@db.acme.internal:3306/crm?serverVersion=8.4&amp;charset=utf8mb4</code></li>
+     <li>OIDC provider (Keycloak, Entra ID, Auth0): use <code>issuer</code> instead of <code>token_endpoint</code>. The token endpoint is found through <code>/.well-known/openid-configuration</code>.</li>
+     <li>Add every host to <code>allowed_hosts</code>: database, APIs and identity provider.</li>
+    </ul>
+    <p class="note">The PostgreSQL and MySQL tables and environment below were not run in this walkthrough. The SQL is the same table as in step 4.</p>
+   </div>
+   <div>
+    <div class="code"><div class="file"><span>crm schema, PostgreSQL</span><button class="copy" type="button">Copy</button></div><pre>CREATE TABLE customer (
+    id SERIAL PRIMARY KEY,
+    email VARCHAR(180) NOT NULL UNIQUE,
+    first_name VARCHAR(100) NOT NULL,
+    last_name VARCHAR(100) NOT NULL,
+    city VARCHAR(100),
+    created_at TIMESTAMP NOT NULL
+);</pre></div>
+    <div class="code"><div class="file"><span>acme-fixtures/environments/staging.yaml</span><button class="copy" type="button">Copy</button></div><pre>production: false
+allowed_hosts: ['*.staging.acme.internal', sso.acme.com]
+allow_truncate: false              # shared data: re-run with --mode=skip_existing instead
+
+connections:
+  crm.db:
+    url: '${STAGING_CRM_DATABASE_URL}'
+  catalog.api:
+    base_uri: https://catalog.staging.acme.internal
+    auth: { type: api_key, header: X-Api-Key, key: '${STAGING_CATALOG_API_KEY}' }
+  orders.api:
+    base_uri: https://orders.staging.acme.internal/api
+    auth:
+      type: client_credentials
+      issuer: https://sso.acme.com/realms/staging
+      client_id: multi-faker
+      client_secret: '${STAGING_ORDERS_CLIENT_SECRET}'
+      scope: orders:write</pre></div>
+   </div>
+  </section>
+
+  <section class="plate" id="practice">
+   <div>
+    <h2>Appendix: the practice APIs</h2>
+    <p>The outputs above were produced against this single PHP file, which plays both APIs and the token server. Use it to try the guide before touching a real system.</p>
+    <ul class="tight">
+     <li>Catalog: <code>/catalog/products</code>, API key <code>cat_test_123</code>.</li>
+     <li>Token server: <code>/oauth/token</code>, client <code>multi-faker</code> / <code>orders-secret</code>.</li>
+     <li>Orders: <code>/orders/api/orders</code>, bearer token.</li>
+    </ul>
+    <p>Data is kept in <code>state.json</code> next to the file. Delete it to start over.</p>
+    <div class="term"><div class="file"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>php -S 127.0.0.1:8099 router.php</pre></div>
+   </div>
+   <div>
+    <div class="code"><div class="file"><span>router.php</span><button class="copy" type="button">Copy</button></div><pre>&lt;?php
+// Practice targets for the multi-faker guide: a catalog API (API key) and an orders API (OAuth2
+// client credentials), one PHP built-in server. Run: php -S 127.0.0.1:8099 router.php
+// State is kept in state.json next to this file; delete it to start over.
+
+const API_KEY = 'cat_test_123';
+const CLIENT_ID = 'multi-faker';
+const CLIENT_SECRET = 'orders-secret';
+
+$file = __DIR__.'/state.json';
+$state = is_file($file) ? json_decode(file_get_contents($file), true) : ['products' =&gt; [], 'orders' =&gt; [], 'tokens' =&gt; [], 'seq' =&gt; 0];
+$save = static function () use (&amp;$state, $file): void { file_put_contents($file, json_encode($state, JSON_PRETTY_PRINT)); };
+$json = static function (int $status, mixed $body, array $headers = []): bool {
+    http_response_code($status);
+    header('Content-Type: application/json');
+    foreach ($headers as $name =&gt; $value) { header("$name: $value"); }
+    echo null === $body ? '' : json_encode($body);
+    return true;
+};
+
+$method = $_SERVER['REQUEST_METHOD'];
+$path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+parse_str((string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_QUERY), $query);
+$input = json_decode(file_get_contents('php://input') ?: '[]', true) ?: [];
+$headers = array_change_key_case(getallheaders());
+
+// ---- OAuth2 token endpoint (client credentials) ----
+if ('POST' === $method &amp;&amp; '/oauth/token' === $path) {
+    $ok = 'client_credentials' === ($_POST['grant_type'] ?? '') &amp;&amp; CLIENT_ID === ($_POST['client_id'] ?? '') &amp;&amp; CLIENT_SECRET === ($_POST['client_secret'] ?? '');
+    if (!$ok) { return $json(401, ['error' =&gt; 'invalid_client']); }
+    $token = 'tok_'.bin2hex(random_bytes(8));
+    $state['tokens'][] = $token; $save();
+    return $json(200, ['access_token' =&gt; $token, 'token_type' =&gt; 'Bearer', 'expires_in' =&gt; 300]);
+}
+
+// ---- Catalog API: X-Api-Key ----
+if (str_starts_with($path, '/catalog/')) {
+    if (API_KEY !== ($headers['x-api-key'] ?? null)) { return $json(401, ['error' =&gt; 'invalid or missing X-Api-Key']); }
+    if ('POST' === $method &amp;&amp; '/catalog/products' === $path) {
+        foreach (['sku', 'name', 'price'] as $field) { if (!isset($input[$field])) { return $json(422, ['error' =&gt; "$field is required"]); } }
+        foreach ($state['products'] as $p) { if ($p['sku'] === $input['sku']) { return $json(409, ['error' =&gt; 'sku already exists']); } }
+        $product = ['id' =&gt; sprintf('prd_%04d', ++$state['seq']), 'sku' =&gt; $input['sku'], 'name' =&gt; $input['name'], 'price' =&gt; $input['price'], 'currency' =&gt; $input['currency'] ?? 'EUR'];
+        $state['products'][$product['id']] = $product; $save();
+        return $json(201, $product);
+    }
+    if ('GET' === $method &amp;&amp; '/catalog/products' === $path) {
+        $items = array_values(array_filter($state['products'], static fn (array $p): bool =&gt; !isset($query['sku']) || $p['sku'] === $query['sku']));
+        return $json(200, ['items' =&gt; $items, 'count' =&gt; count($items)]);
+    }
+    if ('DELETE' === $method &amp;&amp; preg_match('#^/catalog/products/([\w-]+)$#', $path, $m)) {
+        $found = isset($state['products'][$m[1]]); unset($state['products'][$m[1]]); $save();
+        return $json($found ? 204 : 404, null);
+    }
+    return $json(404, ['error' =&gt; 'not found']);
+}
+
+// ---- Orders API: Bearer token from /oauth/token ----
+if (str_starts_with($path, '/orders/')) {
+    $token = preg_replace('/^Bearer\s+/i', '', $headers['authorization'] ?? '');
+    if (!in_array($token, $state['tokens'], true)) { return $json(401, ['error' =&gt; 'invalid token']); }
+    if ('POST' === $method &amp;&amp; '/orders/api/orders' === $path) {
+        foreach (['reference', 'customer_id', 'product_id', 'quantity', 'unit_price'] as $field) { if (!isset($input[$field])) { return $json(422, ['error' =&gt; "$field is required"]); } }
+        $id = sprintf('ord_%04d', ++$state['seq']);
+        $state['orders'][$id] = ['id' =&gt; $id] + $input; $save();
+        return $json(201, ['status' =&gt; 'created'], ['Location' =&gt; "/orders/api/orders/$id"]);
+    }
+    if ('GET' === $method &amp;&amp; '/orders/api/orders' === $path) {
+        $items = array_values(array_filter($state['orders'], static fn (array $o): bool =&gt; !isset($query['reference']) || $o['reference'] === $query['reference']));
+        return $json(200, $items);
+    }
+    if ('DELETE' === $method &amp;&amp; preg_match('#^/orders/api/orders/([\w-]+)$#', $path, $m)) {
+        $found = isset($state['orders'][$m[1]]); unset($state['orders'][$m[1]]); $save();
+        return $json($found ? 204 : 404, null);
+    }
+    return $json(404, ['error' =&gt; 'not found']);
+}
+
+return $json(404, ['error' =&gt; 'not found']);</pre></div>
+   </div>
+  </section>
+
+ </div>
+</main>
+
+<footer class="band" style="border-top:1px solid var(--rule)">
+ <div class="wrap"><p>Full syntax: <code>docs/workspace.md</code> in the multi-faker repository. Every command also has <code>--help</code>.</p></div>
+</footer>
+
+<script>
+{
+ for (const b of document.querySelectorAll('button.copy')) {
+  b.addEventListener('click', async () => {
+   const pre = b.closest('.code, .term').querySelector('pre');
+   try { await navigator.clipboard.writeText(pre.innerText); b.textContent = 'Copied'; }
+   catch (e) { b.textContent = 'Select and copy'; }
+   setTimeout(() => { b.textContent = 'Copy'; }, 1600);
+  });
+ }
+}
+</script>
+</body>
+</html>
