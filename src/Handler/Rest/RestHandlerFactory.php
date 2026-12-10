@@ -11,6 +11,8 @@ use App\Core\Handler\ConnectionHandlerInterface;
 use App\Core\Handler\HandlerFactoryInterface;
 use App\Core\Util\Arrays;
 use App\Handler\Rest\Auth\AuthenticatorFactory;
+use Symfony\Component\HttpClient\Retry\GenericRetryStrategy;
+use Symfony\Component\HttpClient\RetryableHttpClient;
 use Symfony\Component\OptionsResolver\Exception\ExceptionInterface as OptionsExceptionInterface;
 use Symfony\Component\OptionsResolver\Exception\InvalidOptionsException;
 use Symfony\Component\OptionsResolver\Options;
@@ -40,9 +42,13 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  */
 final readonly class RestHandlerFactory implements HandlerFactoryInterface
 {
+    /** Retries apply only to these methods, so that a creation is never sent twice. */
+    private const array RETRIED_METHODS = ['GET', 'HEAD', 'OPTIONS', 'PUT', 'DELETE'];
+
     public function __construct(
         private HttpClientInterface $httpClient,
         private AuthenticatorFactory $authenticators = new AuthenticatorFactory(),
+        private int $retryDelayMs = 500,
     ) {
     }
 
@@ -59,6 +65,10 @@ final readonly class RestHandlerFactory implements HandlerFactoryInterface
             ->define('headers')->default([])->allowedTypes('string[]')
             ->define('concurrency')->default(8)->allowedTypes('int')
             ->define('timeout')->default(30.0)->allowedTypes('int', 'float')
+            ->define('connect_timeout')->default(null)->allowedTypes('null', 'int', 'float')
+                ->info('Seconds allowed for DNS, TCP and TLS.')
+            ->define('retries')->default(0)->allowedTypes('int')
+                ->info('Retries of GET, HEAD, OPTIONS, PUT and DELETE requests after a network error or HTTP 502, 503 or 504.')
             ->define('verify_peer')->default(true)->allowedTypes('bool')
         ;
     }
@@ -134,9 +144,18 @@ final readonly class RestHandlerFactory implements HandlerFactoryInterface
             'base_uri' => rtrim($options['base_uri'], '/').'/',
             'headers' => ['Accept' => 'application/json'] + $headers,
             'timeout' => $timeout,
+            'max_connect_duration' => \is_float($options['connect_timeout']) || \is_int($options['connect_timeout']) ? (float) $options['connect_timeout'] : 0,
+            // A redirect could lead to a host that allowed_hosts does not list.
+            'max_redirects' => 0,
             'verify_peer' => (bool) $options['verify_peer'],
             'verify_host' => (bool) $options['verify_peer'],
         ]);
+        if (\is_int($options['retries']) && $options['retries'] > 0) {
+            $client = new RetryableHttpClient($client, new GenericRetryStrategy(
+                array_fill_keys([0, 502, 503, 504], self::RETRIED_METHODS),
+                $this->retryDelayMs,
+            ), $options['retries']);
+        }
 
         $auth = Arrays::nullableStringKeyed($options['auth']) ?? [];
 

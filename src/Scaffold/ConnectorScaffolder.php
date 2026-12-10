@@ -52,6 +52,9 @@ final class ConnectorScaffolder
             ConnectorType::Rest => 'base_uri: '.$var('URL'),
             ConnectorType::GraphQl => 'endpoint: '.$var('URL'),
         };
+        if ([] !== $connector->headers) {
+            $lines[] = 'headers: '.Yaml::dump($connector->headers, 0);
+        }
         $auth = $connector->auth;
         if (AuthType::Bearer === $auth) {
             $lines[] = 'auth: { type: bearer, token: '.$var('TOKEN').' }';
@@ -60,12 +63,20 @@ final class ConnectorScaffolder
         } elseif ($auth->usesTokenEndpoint()) {
             $lines[] = 'auth:';
             $lines[] = $indent.'type: '.$auth->value;
-            $lines[] = $indent.'token_endpoint: '.$var('TOKEN_ENDPOINT').'   # or issuer: <url>, to use OIDC discovery';
+            $lines[] = $connector->issuer
+                ? $indent.'issuer: '.$var('ISSUER')
+                : $indent.'token_endpoint: '.$var('TOKEN_ENDPOINT').'   # or issuer: <url>, to use OIDC discovery';
             $lines[] = $indent.'client_id: '.$var('CLIENT_ID');
             $lines[] = $indent.'client_secret: '.$var('CLIENT_SECRET');
             if (AuthType::Password === $auth) {
                 $lines[] = $indent.'username: '.$var('USERNAME');
                 $lines[] = $indent.'password: '.$var('PASSWORD');
+            }
+            if (null !== $connector->scope) {
+                $lines[] = $indent.'scope: '.Yaml::dump($connector->scope);
+            }
+            if ('basic' === $connector->clientAuth) {
+                $lines[] = $indent.'client_auth: basic';
             }
         }
 
@@ -91,7 +102,11 @@ final class ConnectorScaffolder
         } elseif (AuthType::ApiKey === $auth) {
             $variables[$prefix.'KEY'] = '';
         } elseif ($auth->usesTokenEndpoint()) {
-            $variables[$prefix.'TOKEN_ENDPOINT'] = 'https://sso.example.com/oauth/token';
+            if ($connector->issuer) {
+                $variables[$prefix.'ISSUER'] = 'https://sso.example.com/oauth2/default';
+            } else {
+                $variables[$prefix.'TOKEN_ENDPOINT'] = 'https://sso.example.com/oauth/token';
+            }
             $variables[$prefix.'CLIENT_ID'] = 'multi-faker';
             $variables[$prefix.'CLIENT_SECRET'] = '';
             if (AuthType::Password === $auth) {
@@ -170,8 +185,10 @@ final class ConnectorScaffolder
               {$entity}:
                 connection: {$connector->connection}
                 table: {$entity}
-                # natural_key: [email]                 # finds existing rows: needed by --mode=skip_existing and upsert
-                # columns: { firstName: first_name }   # fixture field => column, when the names differ
+                # A field that identifies an existing row, needed by --mode=skip_existing and upsert:
+                # natural_key: [email]
+                # Fixture field => column, when the names differ:
+                # columns: { firstName: first_name }
 
             YAML;
     }
@@ -181,11 +198,14 @@ final class ConnectorScaffolder
         return <<<YAML
               {$entity}:
                 connection: {$connector->connection}
-                endpoint: /{$entity}                     # POST <base_uri>/{$entity} with the fixture as JSON
-                # identifier_path: '\$.id'               # where the new id is in the response (default: \$.id)
+                endpoint: /{$entity}   # POST <base_uri>/{$entity} with the fixture as JSON
+                # Where the new id is in the response (default: \$.id):
+                # identifier_path: '\$.id'
+                # A field that identifies an existing record, and how to find it, needed by --mode=skip_existing and upsert:
                 # natural_key: [code]
-                # lookup: { endpoint: '/{$entity}?code={code}', items_path: '\$[*]' }   # needed by skip_existing and upsert
-                # delete: { endpoint: '/{$entity}/{id}' }                            # needed by mf:teardown
+                # lookup: { endpoint: '/{$entity}?code={code}', items_path: '\$[*]' }
+                # Needed by mf:teardown:
+                # delete: { endpoint: '/{$entity}/{id}' }
 
             YAML;
     }
@@ -199,8 +219,10 @@ final class ConnectorScaffolder
                 connection: {$connector->connection}
                 mutation: 'mutation(\$input: Create{$type}Input!) { create{$type}(input: \$input) { id } }'
                 result_path: '\$.data.create{$type}'
+                # A field that identifies an existing record, and how to find it, needed by --mode=skip_existing and upsert:
                 # natural_key: [code]
                 # lookup: { query: 'query(\$code: String!) { {$entity}(code: \$code) { id } }', result_path: '\$.data.{$entity}' }
+                # Needed by mf:teardown:
                 # delete: { mutation: 'mutation(\$id: ID!) { delete{$type}(id: \$id) { id } }' }
 
             YAML;

@@ -17,3 +17,8 @@
     # Namespaced pools use the above "app" backend by default
     #pools:
         #my.dedicated.cache: null
+
+cache:
+    pools:
+        # OAuth2 access tokens, shared by runs and workers until shortly before they expire.
+        multi_faker.token_cache: ~

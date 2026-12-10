@@ -24,4 +24,12 @@ final class LoadCommandTest extends TestCase
 
         LoadCommand::parameters(['customers']);
     }
+
+    public function testAParameterThatIsNotYamlNamesTheOption(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessageIsOrContains('Invalid --param "ids=[1": Malformed inline YAML string');
+
+        LoadCommand::parameters(['ids=[1']);
+    }
 }

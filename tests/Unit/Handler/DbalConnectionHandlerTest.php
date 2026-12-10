@@ -83,6 +83,19 @@ final class DbalConnectionHandlerTest extends TestCase
         self::assertSame('Anna', $this->handler->connection()->fetchOne('SELECT first_name FROM customer WHERE id = 1'));
     }
 
+    public function testFindMapsReturnedColumnsToFields(): void
+    {
+        $this->handler->connection()->insert('customer', ['email' => 'a@x.test', 'first_name' => 'Ann']);
+        $step = new StepMapping('crm.db', null, ['table' => 'customer', 'columns' => ['firstName' => 'first_name'], 'returning' => ['customerId' => 'id']]);
+        $entity = new EntityMapping('crm', 'customer', 'customerId', [], null, [$step]);
+
+        self::assertSame(
+            ['customerId' => 1, 'email' => 'a@x.test', 'firstName' => 'Ann', 'active' => null, 'created_at' => null, 'tags' => null],
+            $this->handler->find($entity, $step, ['email' => 'a@x.test']),
+        );
+        self::assertSame('Ann', $this->handler->find($entity, $step, ['customerId' => 1])['firstName'] ?? null);
+    }
+
     public function testTruncateResetsTheSequence(): void
     {
         $entity = $this->entity([]);

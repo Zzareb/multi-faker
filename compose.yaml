@@ -3,7 +3,7 @@ services:
   php:
     build: { context: ., target: dev }
     volumes: ['./:/app']
-    ports: ['8080:80']
+    ports: ['127.0.0.1:8080:80']
     environment: &app-env
       DATABASE_URL: postgresql://app:app@database:5432/app?serverVersion=16&charset=utf8
       MESSENGER_TRANSPORT_DSN: doctrine://default?auto_setup=1
@@ -20,7 +20,7 @@ services:
   worker:
     build: { context: ., target: dev }
     volumes: ['./:/app']
-    command: ['php', 'bin/console', 'messenger:consume', 'async', '-vv', '--time-limit=3600']
+    command: ['php', 'bin/console', 'messenger:consume', 'async', '-vv', '--time-limit=3600', '--keepalive', '--no-debug']
     restart: unless-stopped
     environment: *app-env
     depends_on:
@@ -45,7 +45,7 @@ services:
       MERCURE_EXTRA_DIRECTIVES: |
         anonymous
         cors_origins http://localhost:8080
-    ports: ['8082:80']
+    ports: ['127.0.0.1:8082:80']
 
   # ---- Demo information system (`docker compose --profile demo up -d`) ----
 
@@ -53,7 +53,7 @@ services:
     profiles: [demo]
     image: postgres:16-alpine
     environment: { POSTGRES_DB: crm, POSTGRES_USER: crm, POSTGRES_PASSWORD: crm }
-    ports: ['5433:5432']
+    ports: ['127.0.0.1:5433:5432']
     volumes: ['./docker/demo/crm.sql:/docker-entrypoint-initdb.d/crm.sql:ro']
     healthcheck:
       test: ['CMD', 'pg_isready', '-d', 'crm', '-U', 'crm']
@@ -64,7 +64,7 @@ services:
     profiles: [demo]
     image: mysql:8.4
     environment: { MYSQL_DATABASE: billing, MYSQL_USER: billing, MYSQL_PASSWORD: billing, MYSQL_ROOT_PASSWORD: root }
-    ports: ['3307:3306']
+    ports: ['127.0.0.1:3307:3306']
     volumes: ['./docker/demo/billing.sql:/docker-entrypoint-initdb.d/billing.sql:ro']
     healthcheck:
       test: ['CMD', 'mysqladmin', 'ping', '-h', '127.0.0.1', '-ubilling', '-pbilling']
@@ -79,7 +79,7 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin
       KC_HEALTH_ENABLED: 'true'
-    ports: ['8081:8080']
+    ports: ['127.0.0.1:8081:8080']
     volumes: ['./docker/demo/keycloak:/opt/keycloak/data/import:ro']
 
 volumes:

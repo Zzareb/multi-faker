@@ -6,15 +6,25 @@ namespace App\Handler\Rest\Auth;
 
 use App\Core\Exception\ConfigurationException;
 use App\Core\Util\Arrays;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\OptionsResolver\Exception\ExceptionInterface as OptionsException;
 use Symfony\Component\OptionsResolver\OptionsResolver;
+use Symfony\Contracts\Cache\CacheInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
  * Builds the authenticator of a REST connection from its "auth" option.
  */
-final class AuthenticatorFactory
+final readonly class AuthenticatorFactory
 {
+    public function __construct(
+        #[Autowire(service: 'multi_faker.token_cache')]
+        private ?CacheInterface $tokenCache = null,
+        #[Autowire(param: 'kernel.secret')]
+        private string $secret = '',
+    ) {
+    }
+
     /**
      * @param array<string, mixed> $config
      */
@@ -72,7 +82,7 @@ final class AuthenticatorFactory
             $this->required($options, 'password', $connectionId);
         }
 
-        return new OidcAuthenticator($client, $grant, $options);
+        return new OidcAuthenticator($client, $grant, $options, $this->tokenCache, $this->secret);
     }
 
     /**

@@ -9,10 +9,13 @@ use App\Core\Fixture\FixtureBuilder;
 use App\Core\Fixture\FixtureLoadContext;
 use App\Core\Fixture\FixtureLoader;
 use App\Core\Fixture\FixtureSet;
+use App\Core\Value\Deferred;
+use App\Core\Value\Dependency;
 use App\Core\Value\FixtureExpressionLanguage;
 use App\Core\Value\Literal;
 use App\Core\Value\ValueCompiler;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Yaml\Tag\TaggedValue;
 
 /**
  * Scenario parameters (%name%) and fixture templates ("(template)", "(extends a, b)").
@@ -32,6 +35,15 @@ final class FixtureLoadContextTest extends TestCase
         self::assertEquals(new Literal('vip'), $fields['segment']);
         self::assertEquals(new Literal(500), $fields['limit'], 'a whole value keeps its type');
         self::assertEquals(new Literal('vip at 100%'), $fields['label']);
+    }
+
+    public function testParametersAreSubstitutedInDeferredValues(): void
+    {
+        $fixtures = $this->load(['crm.employee' => ['e' => ['manager_id' => new TaggedValue('deferred', '@crm.employee.%boss%')]]], ['boss' => 'alice']);
+
+        $value = $fixtures->definitions('crm.employee')[0]->fields['manager_id'];
+        self::assertInstanceOf(Deferred::class, $value);
+        self::assertEquals([new Dependency('crm.employee', 'alice', null)], $value->deferredDependencies());
     }
 
     public function testUnknownParameter(): void

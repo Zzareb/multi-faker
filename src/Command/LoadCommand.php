@@ -17,6 +17,7 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Yaml;
 
 #[AsCommand(
@@ -107,7 +108,11 @@ final readonly class LoadCommand
             if (!\is_string($option) || 1 !== preg_match('/^([A-Za-z_][A-Za-z0-9_.]*)=(.*)$/s', $option, $m)) {
                 throw new \InvalidArgumentException(\sprintf('Invalid --param "%s": expected name=value.', \is_scalar($option) ? $option : get_debug_type($option)));
             }
-            $parameters[$m[1]] = Yaml::parse($m[2]);
+            try {
+                $parameters[$m[1]] = Yaml::parse($m[2]);
+            } catch (ParseException $e) {
+                throw new \InvalidArgumentException(\sprintf('Invalid --param "%s": %s', $option, $e->getMessage()), previous: $e);
+            }
         }
 
         return $parameters;

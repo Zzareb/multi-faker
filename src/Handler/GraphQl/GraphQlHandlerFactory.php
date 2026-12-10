@@ -59,6 +59,8 @@ final readonly class GraphQlHandlerFactory implements HandlerFactoryInterface
             ->define('headers')->default([])->allowedTypes('string[]')
             ->define('concurrency')->default(8)->allowedTypes('int')
             ->define('timeout')->default(30.0)->allowedTypes('int', 'float')
+            ->define('connect_timeout')->default(null)->allowedTypes('null', 'int', 'float')
+                ->info('Seconds allowed for DNS, TCP and TLS.')
             ->define('verify_peer')->default(true)->allowedTypes('bool')
         ;
     }
@@ -103,6 +105,9 @@ final readonly class GraphQlHandlerFactory implements HandlerFactoryInterface
         $client = $this->httpClient->withOptions([
             'headers' => ['Accept' => 'application/json'] + (Arrays::stringMap($options['headers']) ?? []),
             'timeout' => $timeout,
+            'max_connect_duration' => \is_float($options['connect_timeout']) || \is_int($options['connect_timeout']) ? (float) $options['connect_timeout'] : 0,
+            // A redirect could lead to a host that allowed_hosts does not list.
+            'max_redirects' => 0,
             'verify_peer' => (bool) $options['verify_peer'],
             'verify_host' => (bool) $options['verify_peer'],
         ]);

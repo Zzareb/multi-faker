@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 300" role="img" aria-label="Three targets: the crm SQL database, the catalog API with an API key, and the orders API with OAuth2 client credentials. Orders read the customer id from the database and the product id and price from the catalog. Under each target, the files that configure it."><rect width="100%" height="100%" fill="#ffffff"/>
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+    <g style="color:#111111" font-family="Hanken Grotesk, system-ui, sans-serif">
+     <rect x="10" y="10" width="300" height="280" rx="3" fill="#d8d8d4"/>
+     <rect x="350" y="10" width="300" height="280" rx="3" fill="#d8d8d4"/>
+     <rect x="690" y="10" width="300" height="280" rx="3" fill="#d8d8d4"/>
+     <g font-size="15" font-weight="700" fill="currentColor"><text x="28" y="40">crm · SQL database</text><text x="368" y="40">catalog · REST, API key</text><text x="708" y="40">orders · REST, OAuth2</text></g>
+     <g font-size="12.5" fill="#55554f"><text x="28" y="60">PostgreSQL, MySQL or SQLite</text><text x="368" y="60">header X-Api-Key on every request</text><text x="708" y="60">token from client_id + client_secret</text></g>
+     <g stroke="currentColor" stroke-width="1.6">
+      <rect x="28" y="80" width="264" height="62" rx="3" fill="#ffffff"/>
+      <rect x="368" y="80" width="226" height="62" rx="3" fill="#ffffff"/>
+      <rect x="708" y="80" width="264" height="62" rx="3" fill="#ffffff"/>
+     </g>
+     <g font-size="14"><text x="42" y="105" font-weight="700" fill="currentColor">crm.customer · 20</text><text x="42" y="126" font-size="12.5" fill="#55554f">INSERT, id from the table</text>
+      <text x="382" y="105" font-weight="700" fill="currentColor">catalog.product · 5</text><text x="382" y="126" font-size="12.5" fill="#55554f">POST /products, id from $.id</text>
+      <text x="722" y="105" font-weight="700" fill="currentColor">orders.order · 30</text><text x="722" y="126" font-size="12.5" fill="#55554f">POST /orders, id from Location</text></g>
+     <g stroke="currentColor" stroke-width="1.6" fill="none" marker-end="url(#ar)">
+      <path d="M708 128 C 560 170, 420 175, 294 128"/>
+      <path d="M708 104 L596 104"/>
+     </g>
+     <g font-size="12.5" fill="currentColor" style="paint-order:stroke;stroke:#d8d8d4;stroke-width:5px"><text x="440" y="178">customer_id</text><text x="600" y="94">product_id, price</text></g>
+     <g font-family="ui-monospace, Menlo, monospace" font-size="12" fill="currentColor">
+      <text x="28" y="210">apps/crm.yaml</text><text x="28" y="232">environments/local.yaml  crm.db</text><text x="28" y="254">.env.local  CRM_DB_URL</text><text x="28" y="276">fixtures/shop/10-customers.yaml</text>
+      <text x="368" y="210">apps/catalog.yaml</text><text x="368" y="232">environments/local.yaml  catalog.api</text><text x="368" y="254">.env.local  CATALOG_API_*</text><text x="368" y="276">fixtures/shop/20-products.yaml</text>
+      <text x="708" y="210">apps/orders.yaml</text><text x="708" y="232">environments/local.yaml  orders.api</text><text x="708" y="254">.env.local  ORDERS_API_*</text><text x="708" y="276">fixtures/shop/30-orders.yaml</text>
+     </g>
+     <g font-size="12.5" fill="#55554f"><text x="28" y="190">files</text><text x="368" y="190">files</text><text x="708" y="190">files</text></g>
+    </g>
+   </svg>

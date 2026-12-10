@@ -11,6 +11,7 @@ use App\Core\Handler\ConnectionHandlerInterface;
 use App\Core\Handler\HandlerRegistry;
 use App\Core\Handler\WriteItem;
 use App\Core\Ledger\RunLedger;
+use App\Core\Ledger\RunStatus;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 
@@ -38,16 +39,25 @@ final readonly class Teardown
      */
     public function run(string $runId, ?\Closure $progress = null): array
     {
+        // A second teardown would delete the stored identifiers again, which a later run may have reused.
+        if (RunStatus::TornDown === $this->ledger->status($runId)) {
+            throw new MultiFakerException(\sprintf('Run "%s" was torn down already.', $runId));
+        }
         $request = $this->ledger->request($runId);
         $environment = $this->workspace->environment($request->environment);
         $this->guard->assertEnvironment($environment);
-        $connections = $this->workspace->connections($environment);
-
         $entities = array_reverse(array_keys($this->ledger->entityStatuses($runId)));
         $mappings = [];
         foreach ($entities as $entity) {
             $mappings[$entity] = $this->workspace->entity($entity);
         }
+        $ids = [];
+        foreach ($mappings as $mapping) {
+            foreach ($mapping->steps as $step) {
+                $ids[$step->connection] = $step->connection;
+            }
+        }
+        $connections = $this->workspace->connections($environment, array_values($ids));
 
         /** @var array<string, ConnectionHandlerInterface> $handlers */
         $handlers = [];

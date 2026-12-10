@@ -1,15 +1,13 @@
-# CRM: we write straight into its SQL database.
-description: Customer database (SQL)
-
+# Where "crm.db" points is set in environments/<env>.yaml.
+description: 'Customer database (SQL)'
 connections:
-  db:
-    type: dbal              # PostgreSQL, MySQL/MariaDB or SQLite
+  db: { type: dbal }
 
 entities:
   customer:
-    natural_key: [email]    # how to recognise an existing row (skip_existing, upsert)
     connection: db
     table: customer
-    columns:                # fixture field => column, when names differ
-      firstName: first_name
-      lastName: last_name
+    # A field that identifies an existing row, needed by --mode=skip_existing and upsert:
+    natural_key: [email]
+    # Fixture field => column, when the names differ:
+    columns: { firstName: first_name, lastName: last_name }

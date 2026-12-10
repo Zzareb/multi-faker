@@ -10,6 +10,7 @@ Done:
 - Disk-backed reference store (`reference_store: sqlite`, `--store=sqlite`) for runs in the millions.
 - Run ledger in the tool database: history (`mf:runs`, `/runs`), `mf:resume`, `mf:teardown`.
 - Live progress in the web UI through Mercure and Turbo Streams.
+- `make:connector` to create an app and add its connection to the environments.
 
 Next, roughly by priority:
 

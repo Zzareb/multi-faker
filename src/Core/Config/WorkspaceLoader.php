@@ -93,22 +93,33 @@ final class WorkspaceLoader
     }
 
     /**
-     * Every connection, with the environment options merged in.
+     * The connections, with the environment options merged in. Environment variables are read here, so
+     * that a run only needs the variables of the connections it uses.
+     *
+     * @param list<string>|null $ids connection ids, or null for every connection
      *
      * @return array<string, ConnectionDefinition> indexed by connection id
      */
-    public function connections(Environment $environment): array
+    public function connections(Environment $environment, ?array $ids = null): array
     {
-        $connections = [];
+        $file = $this->files('environments')[$environment->name] ?? $environment->name;
+        $declared = [];
         foreach ($this->apps() as $app) {
             foreach ($app->connections as $connection) {
-                $connections[$connection->id()] = $connection->withOptions($environment->connectionOptions($connection->id()));
+                $declared[$connection->id()] = $connection;
+            }
+        }
+        foreach (array_keys($environment->connections) as $id) {
+            if (!isset($declared[$id])) {
+                throw new ConfigurationException(\sprintf('Environment "%s" configures connection "%s", which no app declares.', $environment->name, $id));
             }
         }
 
-        foreach (array_keys($environment->connections) as $id) {
-            if (!isset($connections[$id])) {
-                throw new ConfigurationException(\sprintf('Environment "%s" configures connection "%s", which no app declares.', $environment->name, $id));
+        $connections = [];
+        foreach ($declared as $id => $connection) {
+            if (null === $ids || \in_array($id, $ids, true)) {
+                $options = $this->interpolator->interpolate($environment->connectionOptions($id), $file);
+                $connections[$id] = $connection->withOptions(\is_array($options) ? Arrays::stringKeyed($options) : []);
             }
         }
 
@@ -126,7 +137,16 @@ final class WorkspaceLoader
     public function environment(string $name): Environment
     {
         $file = $this->files('environments')[$name] ?? throw new ConfigurationException(\sprintf('Unknown environment "%s". Known environments: %s.', $name, implode(', ', $this->environmentNames()) ?: 'none'));
-        $raw = $this->interpolator->interpolate($this->parseYaml($file), $file);
+        $raw = $this->parseYaml($file);
+        if (\is_array($raw)) {
+            // Connection options are interpolated by connections(), when a run uses them.
+            $connections = $raw['connections'] ?? null;
+            unset($raw['connections']);
+            $raw = $this->interpolator->interpolate($raw, $file);
+            if (\is_array($raw) && null !== $connections) {
+                $raw['connections'] = $connections;
+            }
+        }
         $config = $this->process(new EnvironmentConfiguration(), $raw, $file);
 
         return new Environment($name, (bool) $config['production'], Arrays::stringList($config['allowed_hosts']), (bool) $config['allow_truncate'], Arrays::mapOfMaps($config['connections']));

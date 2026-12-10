@@ -47,6 +47,18 @@ final class SqliteReferenceStoreTest extends TestCase
         self::assertSame(['invoice_1', 'invoice_2', 'invoice_3'], $store->keys('billing.invoice', 'invoice_*'));
     }
 
+    #[DataProvider('stores')]
+    public function testAKeyPutTwiceIsListedOnce(ReferenceStore $store): void
+    {
+        $store->retain('crm.employee', 'id', null);
+        $store->put('crm.employee', 'a', ['id' => 1]);
+        $store->put('crm.employee', 'b', ['id' => 2]);
+        // The deferred pass puts records again: random picks must not change with the store type.
+        $store->put('crm.employee', 'a', ['id' => 1, 'manager_id' => 2]);
+
+        self::assertSame(['a', 'b'], $store->keys('crm.employee', '*'));
+    }
+
     public function testDiskStoreRemovesItsFile(): void
     {
         $directory = sys_get_temp_dir().'/mf-store-'.bin2hex(random_bytes(4));

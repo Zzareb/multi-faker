@@ -6,7 +6,7 @@
 RunRequest(scenario, target, seed?, mode?, dryRun, truncate?, batchSize?, parameters, store?, runId?)
    │
    ├─ prepare (connects to nothing; used by `plan`, `validate` and the UI)
-   │    WorkspaceLoader    apps, environment (${ENV} interpolation), scenario
+   │    WorkspaceLoader    apps, environment, scenario; ${ENV} in the options of the connections used
    │    EnvironmentGuard   refuses production: true
    │    FixtureLoader      YAML/PHP → FixtureDefinitions: parameters, templates, values compiled once
    │    Planner            entity dependency graph → topological order, cycles, retained fields,
@@ -25,7 +25,7 @@ RunRequest(scenario, target, seed?, mode?, dryRun, truncate?, batchSize?, parame
                            ReferenceStore keeps the identifier + referenced fields
                            RunLedger records each fixture, and whether it already existed; AfterWrite event
           commit
-        for each entity with deferred fields: handler.update(batch), skipping existing records
+        for each entity with deferred fields: handler.update(batch), skipping records skip_existing found
         RunCompleted / RunFailed: the ledger and the Mercure publisher follow the events
 
 Teardown(runId): reads the ledger, then handler.delete() what the run created, in reverse order.

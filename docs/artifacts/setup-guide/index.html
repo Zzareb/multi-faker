@@ -70,7 +70,7 @@ footer{color:var(--mute);font-size:14px}
 <header class="band" style="padding-bottom:16px">
  <div class="wrap">
   <h1>Set up fixtures for a database, an API-key API and an OAuth API</h1>
-  <p class="lede">From an empty folder to 55 connected records in three systems: customers in SQL, products in a catalog API protected by an API key, and orders in an API behind OAuth2 client credentials. Every file is shown in full, and every output below is real.</p>
+  <p class="lede">From an empty folder to 55 connected records in three systems, with one command per system to declare it: customers in SQL, products in a catalog API protected by an API key, and orders in an API behind OAuth2 client credentials. Every file is shown in full, and every output below is real.</p>
   <figure class="hero">
    <div class="diagram">
    <svg viewBox="0 0 1000 300" role="img" aria-label="Three targets: the crm SQL database, the catalog API with an API key, and the orders API with OAuth2 client credentials. Orders read the customer id from the database and the product id and price from the catalog. Under each target, the files that configure it.">
@@ -95,15 +95,15 @@ footer{color:var(--mute);font-size:14px}
      </g>
      <g font-size="12.5" fill="currentColor" style="paint-order:stroke;stroke:var(--plane2);stroke-width:5px"><text x="440" y="178">customer_id</text><text x="600" y="94">product_id, price</text></g>
      <g font-family="ui-monospace, Menlo, monospace" font-size="12" fill="currentColor">
-      <text x="28" y="210">apps/crm.yaml</text><text x="28" y="232">environments/local.yaml  crm.db</text><text x="28" y="254">.env.local  CRM_DATABASE_URL</text><text x="28" y="276">fixtures/shop/10-customers.yaml</text>
+      <text x="28" y="210">apps/crm.yaml</text><text x="28" y="232">environments/local.yaml  crm.db</text><text x="28" y="254">.env.local  CRM_DB_URL</text><text x="28" y="276">fixtures/shop/10-customers.yaml</text>
       <text x="368" y="210">apps/catalog.yaml</text><text x="368" y="232">environments/local.yaml  catalog.api</text><text x="368" y="254">.env.local  CATALOG_API_*</text><text x="368" y="276">fixtures/shop/20-products.yaml</text>
-      <text x="708" y="210">apps/orders.yaml</text><text x="708" y="232">environments/local.yaml  orders.api</text><text x="708" y="254">.env.local  ORDERS_*</text><text x="708" y="276">fixtures/shop/30-orders.yaml</text>
+      <text x="708" y="210">apps/orders.yaml</text><text x="708" y="232">environments/local.yaml  orders.api</text><text x="708" y="254">.env.local  ORDERS_API_*</text><text x="708" y="276">fixtures/shop/30-orders.yaml</text>
      </g>
      <g font-size="12.5" fill="var(--mute)"><text x="28" y="190">files</text><text x="368" y="190">files</text><text x="708" y="190">files</text></g>
     </g>
    </svg>
    </div>
-   <figcaption>What you build in this guide. One scenario file, <code>scenarios/shop.yaml</code>, ties the three together, and one command loads it: <code>mf:load shop</code>. The planner reads the references in the fixtures and writes customers and products before orders. Outputs were captured on 10 December 2026 against practice versions of the two APIs (see the appendix); paths are shortened to <code>/Users/you</code>.</figcaption>
+   <figcaption>What you build in this guide. <code>make:connector</code> creates the three app files and their entries in the environment. One scenario file, <code>scenarios/shop.yaml</code>, ties the three together, and one command loads it: <code>mf:load shop</code>. The planner reads the references in the fixtures and writes customers and products before orders. Outputs were captured on 10 December 2026 against practice versions of the two APIs (see the appendix); paths are shortened to <code>/Users/you</code>.</figcaption>
   </figure>
  </div>
 </header>
@@ -111,7 +111,7 @@ footer{color:var(--mute);font-size:14px}
 <div class="band" style="padding-block:0">
  <div class="wrap">
   <nav class="scroll" aria-label="Steps">
-   <a href="#install">1 Install</a><a href="#layout">2 Workspace</a><a href="#secrets">3 Secrets</a><a href="#sql">4 SQL app</a><a href="#apikey">5 API-key app</a><a href="#oauth">6 OAuth app</a><a href="#environment">7 Environment</a><a href="#scenario">8 Scenario</a><a href="#fixtures">9 Fixtures</a><a href="#check">10 Validate</a><a href="#dry">11 Dry run</a><a href="#load">12 Load</a><a href="#rerun">13 Re-run</a><a href="#history">14 Teardown</a><a href="#resume">15 Resume</a><a href="#ui">16 Web UI</a><a href="#trouble">Troubleshooting</a><a href="#real">Real systems</a><a href="#practice">Practice APIs</a>
+   <a href="#install">1 Install</a><a href="#layout">2 Workspace</a><a href="#point">3 .env.local</a><a href="#environment">4 Environment</a><a href="#sql">5 SQL app</a><a href="#apikey">6 API-key app</a><a href="#oauth">7 OAuth app</a><a href="#secrets">8 Secrets</a><a href="#scenario">9 Scenario</a><a href="#fixtures">10 Fixtures</a><a href="#check">11 Validate</a><a href="#dry">12 Dry run</a><a href="#load">13 Load</a><a href="#rerun">14 Re-run</a><a href="#history">15 Teardown</a><a href="#resume">16 Resume</a><a href="#ui">17 Web UI</a><a href="#okta">Okta client</a><a href="#make">make:connector</a><a href="#trouble">Troubleshooting</a><a href="#real">Real systems</a><a href="#practice">Practice APIs</a>
   </nav>
  </div>
 </div>
@@ -129,7 +129,8 @@ footer{color:var(--mute);font-size:14px}
     <div class="term"><div class="file"><span>Terminal, in the multi-faker checkout</span><button class="copy" type="button">Copy</button></div><pre>php -v                      # 8.4.1 or later
 php -m | grep -i pdo        # pdo_pgsql, pdo_mysql or pdo_sqlite
 composer install
-bin/console list multi-faker</pre></div>
+bin/console list multi-faker
+bin/console make:connector --help</pre></div>
    </div>
   </section>
 
@@ -143,11 +144,11 @@ bin/console list multi-faker</pre></div>
     <div class="term"><div class="file"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>mkdir -p ~/acme-fixtures/{apps,environments,scenarios,fixtures/shop}</pre></div>
     <div class="code"><div class="file"><span>The finished workspace</span></div><pre>acme-fixtures/
   apps/
-    crm.yaml              SQL database
-    catalog.yaml          REST API, API key
-    orders.yaml           REST API, OAuth2 client credentials
+    crm.yaml              SQL database                          make:connector
+    catalog.yaml          REST API, API key                     make:connector
+    orders.yaml           REST API, OAuth2 client credentials   make:connector
   environments/
-    local.yaml            URLs and credentials, from environment variables
+    local.yaml            where each connection points          step 4, then make:connector
   scenarios/
     shop.yaml             which fixtures, seed, mode
   fixtures/shop/
@@ -157,36 +158,52 @@ bin/console list multi-faker</pre></div>
    </div>
   </section>
 
-  <section class="plate" id="secrets">
+  <section class="plate" id="point">
    <div>
-    <h2><span class="n">3</span>Put locations and secrets in .env.local</h2>
-    <p>Create <code>.env.local</code> at the root of the multi-faker checkout. Git ignores it. Workspace files read these values with <code>${NAME}</code>, so no secret is ever committed with the fixtures.</p>
+    <h2><span class="n">3</span>Point multi-faker at the workspace</h2>
+    <p>Create <code>.env.local</code> at the root of the multi-faker checkout. Git ignores it. Two lines are enough to start:</p>
     <ul class="tight">
      <li><code>MULTI_FAKER_WORKSPACE</code>: the folder from step 2.</li>
      <li><code>MULTI_FAKER_ENV</code>: the environment used when you don't pass <code>-t</code>.</li>
-     <li>A SQLite URL has four slashes before an absolute path: <code>sqlite:///</code> plus <code>/Users/…</code>.</li>
     </ul>
-    <p class="note">The values here point at the practice APIs from the appendix. <a href="#real">Pointing at real systems</a> shows the PostgreSQL, MySQL and OIDC variants.</p>
+    <p>Step 8 adds the URLs and secrets of the three systems to this file.</p>
    </div>
    <div>
     <div class="code"><div class="file"><span>.env.local (multi-faker checkout)</span><button class="copy" type="button">Copy</button></div><pre>MULTI_FAKER_WORKSPACE=/Users/you/acme-fixtures
-MULTI_FAKER_ENV=local
+MULTI_FAKER_ENV=local</pre></div>
+   </div>
+  </section>
 
-CRM_DATABASE_URL=sqlite:////Users/you/acme-data/crm.sqlite
-CATALOG_API_URL=http://127.0.0.1:8099/catalog
-CATALOG_API_KEY=cat_test_123
-ORDERS_API_URL=http://127.0.0.1:8099/orders/api
-ORDERS_TOKEN_URL=http://127.0.0.1:8099/oauth/token
-ORDERS_CLIENT_ID=multi-faker
-ORDERS_CLIENT_SECRET=orders-secret</pre></div>
+  <section class="plate" id="environment">
+   <div>
+    <h2><span class="n">4</span>Start the environment file</h2>
+    <p>An environment is a place you load into: <code>local</code>, <code>ci</code>, <code>staging</code>. It says where each connection points. Create it with its safety settings and no connection yet: <code>make:connector</code> adds them in the next steps.</p>
+    <ul class="tight">
+     <li><code>production: false</code> is required. <code>true</code> is always refused.</li>
+     <li>Every host the run connects to must match <code>allowed_hosts</code>, the token server included. Wildcards work: <code>'*.staging.acme.internal'</code>.</li>
+     <li><code>allow_truncate</code> lets a scenario empty tables before loading.</li>
+    </ul>
+   </div>
+   <div>
+    <div class="code"><div class="file"><span>acme-fixtures/environments/local.yaml</span><button class="copy" type="button">Copy</button></div><pre># Where each connection points on my machine. Secrets come from environment variables (.env.local).
+production: false
+allowed_hosts: [localhost, 127.0.0.1]   # every target host must match, or the run is refused
+allow_truncate: true
+
+connections: {}   # make:connector adds each connection here</pre></div>
    </div>
   </section>
 
   <section class="plate" id="sql">
    <div>
-    <h2><span class="n">4</span>The SQL app: crm</h2>
+    <h2><span class="n">5</span>The SQL app: crm</h2>
     <p>multi-faker writes into existing tables: it never creates them. Create the table first, as your application's migrations would.</p>
-    <p>In the app file, <code>type: dbal</code> makes the connection a SQL database. The entity maps fixture fields to the table. <code>natural_key</code> tells multi-faker how to recognise a row that already exists. It is needed to re-run safely (step 13).</p>
+    <p>Then run <code>make:connector</code>. It creates <code>apps/crm.yaml</code>, adds <code>crm.db</code> to every environment, and prints the variables the environment reads. <a href="#make">The reference</a> lists its options.</p>
+    <p>Edit the generated file where it says so:</p>
+    <ul class="tight">
+     <li><code>natural_key</code> tells multi-faker how to recognise a row that already exists. It is needed to re-run safely (step 14).</li>
+     <li><code>columns</code> maps fixture fields to columns when the names differ.</li>
+    </ul>
     <p>The table generates <code>id</code>. multi-faker reads it back after the insert (<code>RETURNING</code>, or a select by natural key on MySQL and SQLite), so other fixtures can reference it.</p>
    </div>
    <div>
@@ -200,37 +217,82 @@ ORDERS_CLIENT_SECRET=orders-secret</pre></div>
 );</pre></div>
     <div class="term"><div class="file"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre>mkdir -p ~/acme-data
 sqlite3 ~/acme-data/crm.sqlite &lt; crm-schema.sql</pre></div>
-    <div class="code"><div class="file"><span>acme-fixtures/apps/crm.yaml</span><button class="copy" type="button">Copy</button></div><pre># CRM: we write straight into its SQL database.
-description: Customer database (SQL)
+    <div class="term"><div class="file"><span>Terminal</span></div><pre><span style="color:#ffe600">$ bin/console make:connector crm dbal --entity=customer --description='Customer database (SQL)' -n</span><span style="color:#a9a8a1"></span>
+ [OK] Created apps/crm.yaml with connection "crm.db" (dbal).
 
+ * Added "crm.db" to environments/local.yaml
+
+Set these variables in .env.local
+---------------------------------
+
+CRM_DB_URL=postgresql://user:password@127.0.0.1:5432/crm?serverVersion=16&amp;charset=utf8
+
+ Until they are set, the environments that read them cannot be used.
+
+Next steps
+----------
+
+ * Add the host of the connection to "allowed_hosts" in each environment.
+ * Check the table of each entity in apps/crm.yaml.
+ * Write fixtures for crm.customer, and list their files in a scenario.
+ * Run bin/console mf:validate.</pre></div>
+    <div class="code"><div class="file"><span>apps/crm.yaml, as generated</span><button class="copy" type="button">Copy</button></div><pre># Where "crm.db" points is set in environments/&lt;env&gt;.yaml.
+description: 'Customer database (SQL)'
 connections:
-  db:
-    type: dbal              # PostgreSQL, MySQL/MariaDB or SQLite
+  db: { type: dbal }
 
 entities:
   customer:
-    natural_key: [email]    # how to recognise an existing row (skip_existing, upsert)
     connection: db
     table: customer
-    columns:                # fixture field =&gt; column, when names differ
-      firstName: first_name
-      lastName: last_name</pre></div>
+    # A field that identifies an existing row, needed by --mode=skip_existing and upsert:
+    # natural_key: [email]
+    # Fixture field =&gt; column, when the names differ:
+    # columns: { firstName: first_name }</pre></div>
+    <div class="code"><div class="file"><span>acme-fixtures/apps/crm.yaml, after editing</span><button class="copy" type="button">Copy</button></div><pre># Where "crm.db" points is set in environments/&lt;env&gt;.yaml.
+description: 'Customer database (SQL)'
+connections:
+  db: { type: dbal }
+
+entities:
+  customer:
+    connection: db
+    table: customer
+    # A field that identifies an existing row, needed by --mode=skip_existing and upsert:
+    natural_key: [email]
+    # Fixture field =&gt; column, when the names differ:
+    columns: { firstName: first_name, lastName: last_name }</pre></div>
    </div>
   </section>
 
   <section class="plate" id="apikey">
    <div>
-    <h2><span class="n">5</span>The API-key app: catalog</h2>
-    <p><code>type: rest</code> sends one JSON request per fixture. The authentication is not in this file: it belongs to the environment (step 7), because each environment has its own key.</p>
+    <h2><span class="n">6</span>The API-key app: catalog</h2>
+    <p><code>type: rest</code> sends one JSON request per fixture. <code>--auth=api_key</code> writes the key into the environment, not into the app file, because each environment has its own key.</p>
+    <p>Edit the generated entity for this API:</p>
     <ul class="tight">
      <li><code>endpoint</code> is relative to the connection's <code>base_uri</code>.</li>
      <li><code>identifier_path</code> is a JSONPath to the new id in the response.</li>
      <li><code>capture</code> keeps other response values, here the currency the API adds.</li>
      <li><code>lookup</code> finds an existing product by its natural key. <code>{sku}</code> takes the fixture's value.</li>
-     <li><code>delete</code> is used by teardown (step 14).</li>
+     <li><code>delete</code> is used by teardown (step 15).</li>
     </ul>
    </div>
    <div>
+    <div class="term"><div class="file"><span>Terminal</span></div><pre><span style="color:#ffe600">$ bin/console make:connector catalog rest --auth=api_key --entity=product --description='Product catalog (REST, API key)' -n</span><span style="color:#a9a8a1"></span>
+ [OK] Created apps/catalog.yaml with connection "catalog.api" (rest).
+
+ * Added "catalog.api" to environments/local.yaml
+
+Set these variables in .env.local
+---------------------------------
+
+CATALOG_API_URL=https://catalog.example.com/api
+CATALOG_API_KEY=
+
+ Until they are set, the environments that read them cannot be used.
+
+…   (next steps, as for crm)</pre></div>
     <div class="code"><div class="file"><span>What the catalog API returns for POST /products</span></div><pre>{
   "id": "prd_0002",
   "sku": "SKU-2",
@@ -238,106 +300,153 @@ entities:
   "price": 155.58,
   "currency": "EUR"
 }</pre></div>
-    <div class="code"><div class="file"><span>acme-fixtures/apps/catalog.yaml</span><button class="copy" type="button">Copy</button></div><pre># Catalog: a REST API protected by an API key.
-description: Product catalog (REST, API key)
-
+    <div class="code"><div class="file"><span>apps/catalog.yaml, as generated</span><button class="copy" type="button">Copy</button></div><pre># Where "catalog.api" points is set in environments/&lt;env&gt;.yaml.
+description: 'Product catalog (REST, API key)'
 connections:
-  api:
-    type: rest
+  api: { type: rest }
 
 entities:
   product:
-    natural_key: [sku]
     connection: api
-    endpoint: /products                 # POST {base_uri}/products with the fixture as JSON
-    # The API answers {"id": "prd_0001", "currency": "EUR", ...}
-    identifier_path: '$.id'             # where the new id is (this is the default for identifier "id")
-    capture:
-      currency: '$.currency'            # also keep a value the API sets itself
-    lookup:                             # used by --mode=skip_existing and upsert
-      endpoint: '/products?sku={sku}'
-      items_path: '$.items[*]'
-    delete:
-      endpoint: '/products/{id}'        # used by mf:teardown</pre></div>
+    endpoint: /product   # POST &lt;base_uri&gt;/product with the fixture as JSON
+    # Where the new id is in the response (default: $.id):
+    # identifier_path: '$.id'
+    # A field that identifies an existing record, and how to find it, needed by --mode=skip_existing and upsert:
+    # natural_key: [code]
+    # lookup: { endpoint: '/product?code={code}', items_path: '$[*]' }
+    # Needed by mf:teardown:
+    # delete: { endpoint: '/product/{id}' }</pre></div>
+    <div class="code"><div class="file"><span>acme-fixtures/apps/catalog.yaml, after editing</span><button class="copy" type="button">Copy</button></div><pre># Where "catalog.api" points is set in environments/&lt;env&gt;.yaml.
+description: 'Product catalog (REST, API key)'
+connections:
+  api: { type: rest }
+
+entities:
+  product:
+    connection: api
+    endpoint: /products   # POST &lt;base_uri&gt;/products with the fixture as JSON
+    # The API answers {"id": "prd_0001", "currency": "EUR", ...}: keep the id, and the currency it sets.
+    identifier_path: '$.id'
+    capture: { currency: '$.currency' }
+    # A field that identifies an existing record, and how to find it, needed by --mode=skip_existing and upsert:
+    natural_key: [sku]
+    lookup: { endpoint: '/products?sku={sku}', items_path: '$.items[*]' }
+    # Needed by mf:teardown:
+    delete: { endpoint: '/products/{id}' }</pre></div>
    </div>
   </section>
 
   <section class="plate" id="oauth">
    <div>
-    <h2><span class="n">6</span>The OAuth app: orders</h2>
+    <h2><span class="n">7</span>The OAuth app: orders</h2>
+    <p><code>--auth=client_credentials</code> writes an OAuth2 client into the environment: a token endpoint, a client id and a client secret.</p>
     <p>This API answers <code>201 Created</code> with an empty body and the new order's URL in the <code>Location</code> header. <code>header:Location | basename</code> reads the header and keeps its last path segment: <code>ord_0006</code>.</p>
-    <p>Here too the authentication is set in the environment. multi-faker asks the token endpoint for a token, caches it until 30 s before it expires, and asks again once after a <code>401</code>.</p>
+    <p>multi-faker asks the token endpoint for a token and keeps it until 30 s before it expires, also between runs (<a href="#okta">token cache</a>). After a <code>401</code>, it asks for a new token and sends the request again, once.</p>
    </div>
    <div>
+    <div class="term"><div class="file"><span>Terminal</span></div><pre><span style="color:#ffe600">$ bin/console make:connector orders rest --auth=client_credentials --entity=order --description='Order management (REST, OAuth2 client credentials)' -n</span><span style="color:#a9a8a1"></span>
+ [OK] Created apps/orders.yaml with connection "orders.api" (rest).
+
+ * Added "orders.api" to environments/local.yaml
+
+Set these variables in .env.local
+---------------------------------
+
+ORDERS_API_URL=https://orders.example.com/api
+ORDERS_API_TOKEN_ENDPOINT=https://sso.example.com/oauth/token
+ORDERS_API_CLIENT_ID=multi-faker
+ORDERS_API_CLIENT_SECRET=
+
+ Until they are set, the environments that read them cannot be used.
+
+…   (next steps, as for crm)</pre></div>
     <div class="code"><div class="file"><span>What the orders API returns for POST /orders</span></div><pre>HTTP/1.1 201 Created
 Location: /orders/api/orders/ord_0006
 Content-Type: application/json
 
 {"status":"created"}</pre></div>
-    <div class="code"><div class="file"><span>acme-fixtures/apps/orders.yaml</span><button class="copy" type="button">Copy</button></div><pre># Orders: a REST API behind OAuth2 client credentials.
-description: Order management (REST, OAuth2 client credentials)
-
+    <div class="code"><div class="file"><span>apps/orders.yaml, as generated</span><button class="copy" type="button">Copy</button></div><pre># Where "orders.api" points is set in environments/&lt;env&gt;.yaml.
+description: 'Order management (REST, OAuth2 client credentials)'
 connections:
-  api:
-    type: rest
+  api: { type: rest }
 
 entities:
   order:
-    natural_key: [reference]
     connection: api
-    endpoint: /orders
+    endpoint: /order   # POST &lt;base_uri&gt;/order with the fixture as JSON
+    # Where the new id is in the response (default: $.id):
+    # identifier_path: '$.id'
+    # A field that identifies an existing record, and how to find it, needed by --mode=skip_existing and upsert:
+    # natural_key: [code]
+    # lookup: { endpoint: '/order?code={code}', items_path: '$[*]' }
+    # Needed by mf:teardown:
+    # delete: { endpoint: '/order/{id}' }</pre></div>
+    <div class="code"><div class="file"><span>acme-fixtures/apps/orders.yaml, after editing</span><button class="copy" type="button">Copy</button></div><pre># Where "orders.api" points is set in environments/&lt;env&gt;.yaml.
+description: 'Order management (REST, OAuth2 client credentials)'
+connections:
+  api: { type: rest }
+
+entities:
+  order:
+    connection: api
+    endpoint: /orders   # POST &lt;base_uri&gt;/orders with the fixture as JSON
     # The API answers 201 with an empty body and "Location: /orders/api/orders/ord_0007".
     identifier_path: 'header:Location | basename'
-    lookup:
-      endpoint: '/orders?reference={reference}'
-      items_path: '$[*]'
-    delete:
-      endpoint: '/orders/{id}'</pre></div>
+    # A field that identifies an existing record, and how to find it, needed by --mode=skip_existing and upsert:
+    natural_key: [reference]
+    lookup: { endpoint: '/orders?reference={reference}', items_path: '$[*]' }
+    # Needed by mf:teardown:
+    delete: { endpoint: '/orders/{id}' }</pre></div>
    </div>
   </section>
 
-  <section class="plate" id="environment">
+  <section class="plate" id="secrets">
    <div>
-    <h2><span class="n">7</span>The environment file</h2>
-    <p>One file per place you load into: <code>local</code>, <code>ci</code>, <code>staging</code>. Connections are named <code>&lt;app&gt;.&lt;connection&gt;</code>.</p>
+    <h2><span class="n">8</span>Check the environment, then set the secrets</h2>
+    <p>The three commands added one entry each to <code>environments/local.yaml</code>. The comments of the file are kept. Nothing to edit here for this guide.</p>
     <ul class="tight">
-     <li><code>production: false</code> is required. <code>true</code> is always refused.</li>
-     <li>Every host the run connects to must match <code>allowed_hosts</code>, the token endpoint included. Wildcards work: <code>'*.staging.acme.internal'</code>.</li>
      <li><code>type: api_key</code> sends <code>key</code> in the <code>header</code> you name.</li>
      <li><code>type: client_credentials</code> needs <code>token_endpoint</code>, or <code>issuer</code> to discover it. Add <code>scope</code> or <code>audience</code> if your server asks for them, and <code>client_auth: basic</code> if it wants the credentials in an <code>Authorization</code> header.</li>
     </ul>
+    <p>Each value is a <code>${VARIABLE}</code>, so no secret is committed with the fixtures. Add the variables that <code>make:connector</code> printed to <code>.env.local</code>. Until they are set, the environment cannot be used.</p>
+    <p class="note">A SQLite URL has four slashes before an absolute path: <code>sqlite:///</code> plus <code>/Users/…</code>. The values here point at the practice APIs from the appendix. <a href="#real">Pointing at real systems</a> shows the PostgreSQL, MySQL and OIDC variants.</p>
    </div>
    <div>
-    <div class="code"><div class="file"><span>acme-fixtures/environments/local.yaml</span><button class="copy" type="button">Copy</button></div><pre># Where each connection points on my machine. Secrets come from environment variables (.env.local).
+    <div class="code"><div class="file"><span>acme-fixtures/environments/local.yaml, after the three commands</span><button class="copy" type="button">Copy</button></div><pre># Where each connection points on my machine. Secrets come from environment variables (.env.local).
 production: false
 allowed_hosts: [localhost, 127.0.0.1]   # every target host must match, or the run is refused
 allow_truncate: true
 
-connections:
+connections: # make:connector adds each connection here
   crm.db:
-    url: '${CRM_DATABASE_URL}'
-
+    url: '${CRM_DB_URL}'
   catalog.api:
     base_uri: '${CATALOG_API_URL}'
-    auth:
-      type: api_key
-      header: X-Api-Key                 # the default; change it if your API uses another header
-      key: '${CATALOG_API_KEY}'
-
+    auth: { type: api_key, header: X-Api-Key, key: '${CATALOG_API_KEY}' }
   orders.api:
     base_uri: '${ORDERS_API_URL}'
     auth:
       type: client_credentials
-      token_endpoint: '${ORDERS_TOKEN_URL}'   # or issuer: https://sso.example.com/realms/acme (OIDC discovery)
-      client_id: '${ORDERS_CLIENT_ID}'
-      client_secret: '${ORDERS_CLIENT_SECRET}'
-      # scope: orders:write</pre></div>
+      token_endpoint: '${ORDERS_API_TOKEN_ENDPOINT}'   # or issuer: &lt;url&gt;, to use OIDC discovery
+      client_id: '${ORDERS_API_CLIENT_ID}'
+      client_secret: '${ORDERS_API_CLIENT_SECRET}'</pre></div>
+    <div class="code"><div class="file"><span>.env.local (multi-faker checkout)</span><button class="copy" type="button">Copy</button></div><pre>MULTI_FAKER_WORKSPACE=/Users/you/acme-fixtures
+MULTI_FAKER_ENV=local
+
+# Printed by make:connector, values for the practice APIs:
+CRM_DB_URL=sqlite:////Users/you/acme-data/crm.sqlite
+CATALOG_API_URL=http://127.0.0.1:8099/catalog
+CATALOG_API_KEY=cat_test_123
+ORDERS_API_URL=http://127.0.0.1:8099/orders/api
+ORDERS_API_TOKEN_ENDPOINT=http://127.0.0.1:8099/oauth/token
+ORDERS_API_CLIENT_ID=multi-faker
+ORDERS_API_CLIENT_SECRET=orders-secret</pre></div>
    </div>
   </section>
 
   <section class="plate" id="scenario">
    <div>
-    <h2><span class="n">8</span>The scenario</h2>
+    <h2><span class="n">9</span>The scenario</h2>
     <p>A scenario is what you run. It lists the fixture files, fixes the seed (the same seed gives the same data), and sets defaults you can override on the command line.</p>
     <p><code>truncate</code> empties tables before loading, in reverse dependency order. It needs <code>allow_truncate: true</code> in the environment. APIs cannot be emptied, so only the CRM table is listed.</p>
    </div>
@@ -356,7 +465,7 @@ truncate: [crm.customer]    # empty the CRM table first (APIs cannot be truncate
 
   <section class="plate" id="fixtures">
    <div>
-    <h2><span class="n">9</span>The fixtures</h2>
+    <h2><span class="n">10</span>The fixtures</h2>
     <p>Each file maps <code>&lt;app&gt;.&lt;entity&gt;</code> to fixtures. A key with a range, <code>customer_{1..20}</code>, makes one fixture per value; <code>{current}</code> is that value.</p>
     <ul class="tight">
      <li><code>%customers%</code> reads the scenario parameter.</li>
@@ -395,7 +504,7 @@ truncate: [crm.customer]    # empty the CRM table first (APIs cannot be truncate
 
   <section class="plate" id="check">
    <div>
-    <h2><span class="n">10</span>Validate, then read the plan</h2>
+    <h2><span class="n">11</span>Validate, then read the plan</h2>
     <p><code>mf:validate</code> checks every file, without connecting to anything. Run it in CI: it exits with an error code when something is wrong.</p>
     <p><code>mf:plan</code> shows the write order the planner found. Orders come last because they reference both other entities. <b>Kept for references</b> lists the fields held in memory for other fixtures to read.</p>
    </div>
@@ -452,7 +561,7 @@ Scenario "shop" → environment "local"
 
   <section class="plate" id="dry">
    <div>
-    <h2><span class="n">11</span>Dry run</h2>
+    <h2><span class="n">12</span>Dry run</h2>
     <p><code>--dry-run</code> evaluates every fixture and resolves every reference without writing anything. <code>--dump</code> prints the first records. Values that only the target can produce show as <code>dry-run:…</code>.</p>
     <p>Note <code>_product</code> in the order: it is computed, and it is not sent to the API.</p>
     <p class="callout">A dry run does not connect to anything. Wrong credentials and hosts that <code>allowed_hosts</code> refuses only show up on a real run.</p>
@@ -481,7 +590,7 @@ Scenario "shop" → environment "local"
 
   <section class="plate" id="load">
    <div>
-    <h2><span class="n">12</span>Load, then check each system</h2>
+    <h2><span class="n">13</span>Load, then check each system</h2>
     <p>The run writes entity by entity, in batches, and prints a run id at the end. Keep it: teardown and history use it.</p>
     <p>The order holds ids that two other systems generated: customer <code>20</code> from the SQL table, product <code>prd_0002</code> from the catalog, and its price copied from that product.</p>
    </div>
@@ -519,10 +628,10 @@ id  email                         first_name  last_name  city
 
   <section class="plate" id="rerun">
    <div>
-    <h2><span class="n">13</span>Run it again</h2>
+    <h2><span class="n">14</span>Run it again</h2>
     <p>The same command a second time fails. The CRM table is truncated and refilled, but the catalog refuses product SKUs that already exist, and APIs cannot be truncated.</p>
     <p>To re-run safely, use <code>--mode=skip_existing</code>. Each record is looked up by its natural key: found records are kept and their ids captured, and missing ones are created. Add <code>--no-truncate</code> so the CRM rows keep their ids.</p>
-    <p>To start again from nothing instead, tear the first run down (step 14), then load.</p>
+    <p>To start again from nothing instead, tear the first run down (step 15), then load.</p>
    </div>
    <div>
     <div class="term"><div class="file"><span>Terminal</span></div><pre><span style="color:#ffe600">$ bin/console mf:load shop</span><span style="color:#a9a8a1">   # a second time</span>
@@ -546,10 +655,10 @@ id  email                         first_name  last_name  city
 
   <section class="plate" id="history">
    <div>
-    <h2><span class="n">14</span>History and teardown</h2>
+    <h2><span class="n">15</span>History and teardown</h2>
     <p>Every run except dry runs is recorded in the tool's own database, a SQLite file in the checkout's <code>var/</code> folder. <code>mf:runs</code> lists the runs; with a run id, it shows each entity.</p>
     <p><code>mf:teardown</code> deletes what a run created, in reverse order: orders, then products, then customers. It never deletes records the run only found. The second run above found everything, so its teardown would delete nothing. Without <code>--force</code>, it asks for confirmation.</p>
-    <p>REST entities need a <code>delete</code> endpoint (step 5). A <code>404</code> counts as already deleted.</p>
+    <p>REST entities need a <code>delete</code> endpoint (step 6). A <code>404</code> counts as already deleted.</p>
    </div>
    <div>
     <div class="term"><div class="file"><span>Terminal</span></div><pre><span style="color:#ffe600">$ bin/console mf:runs</span><span style="color:#a9a8a1"></span>
@@ -583,16 +692,16 @@ Run 01a2601a-eff4-7a9d-a36e-11776ad00ac3: shop into local (seed 42), completed
 
   <section class="plate" id="resume">
    <div>
-    <h2><span class="n">15</span>When a run fails: fix, then resume</h2>
+    <h2><span class="n">16</span>When a run fails: fix, then resume</h2>
     <p>Here the orders client secret was wrong. Customers and products were written and committed; orders failed on the token request. <code>mf:runs &lt;id&gt;</code> shows where the run stopped.</p>
     <ol class="tight">
-     <li>Fix the cause: here, <code>ORDERS_CLIENT_SECRET</code> in <code>.env.local</code>.</li>
+     <li>Fix the cause: here, <code>ORDERS_API_CLIENT_SECRET</code> in <code>.env.local</code>.</li>
      <li>Run <code>mf:resume &lt;id&gt;</code>. It reuses the scenario, target, seed and parameters of the failed run.</li>
     </ol>
     <p>Completed entities are not written again: their ids come back from the history, so orders still reference the right customers and products. The failed entity is written in <code>skip_existing</code> mode, because an API may have accepted part of a batch before the error.</p>
    </div>
    <div>
-    <div class="term"><div class="file"><span>Terminal</span></div><pre><span style="color:#ffe600">$ bin/console mf:load shop</span><span style="color:#a9a8a1">   # wrong ORDERS_CLIENT_SECRET</span>
+    <div class="term"><div class="file"><span>Terminal</span></div><pre><span style="color:#ffe600">$ bin/console mf:load shop</span><span style="color:#a9a8a1">   # wrong ORDERS_API_CLIENT_SECRET</span>
  crm.customer (insert)
  20/20 [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓] 100% &lt; 1 ms 26.0 MiB
  catalog.product (insert)
@@ -628,7 +737,7 @@ Run 01a2601a-f393-7a81-bbee-3fed85312f6e: shop into local (seed 42), failed
 
   <section class="plate" id="ui">
    <div>
-    <h2><span class="n">16</span>The web UI</h2>
+    <h2><span class="n">17</span>The web UI</h2>
     <p>The UI reads the same workspace and <code>.env.local</code>. Start it with Docker (<code>make up</code>, then <code>http://localhost:8080</code>) or with PHP's built-in server.</p>
     <ul class="tight">
      <li><b>Scenario page</b>: the plan for the chosen target, and a form that queues a run.</li>
@@ -646,6 +755,160 @@ bin/console messenger:consume async    # in a second terminal</pre></div>
    </div>
   </section>
 
+  <section class="plate" id="okta">
+   <div>
+    <h2>Another OAuth2 client: Okta password grant behind a gateway</h2>
+    <p>Any OAuth2 or OpenID Connect client is one of the generic <code>auth</code> types: no provider needs its own type. Here is a client as another application configures it with Guzzle: an Okta token from the password grant, sent to an API behind a gateway that wants its own headers, with a connect timeout and retries.</p>
+    <div class="scroll"><table class="stack">
+     <thead><tr><th>In the Guzzle client</th><th>In the environment</th></tr></thead>
+     <tbody>
+      <tr><td data-l="In the Guzzle client">Okta client id, secret, username, password</td><td data-l="In the environment"><code>auth: { type: password, … }</code></td></tr>
+      <tr><td data-l="In the Guzzle client">Okta authorization server</td><td data-l="In the environment"><code>issuer</code>: the token endpoint comes from its OIDC discovery document</td></tr>
+      <tr><td data-l="In the Guzzle client">Client credentials in an <code>Authorization: Basic</code> header</td><td data-l="In the environment"><code>client_auth: basic</code> (the default, <code>post</code>, sends them as form fields)</td></tr>
+      <tr><td data-l="In the Guzzle client">Scope</td><td data-l="In the environment"><code>scope: openid</code></td></tr>
+      <tr><td data-l="In the Guzzle client"><code>$defaultHeaders</code>: <code>x-custom-header</code>, <code>user-agent</code>…</td><td data-l="In the environment"><code>headers</code>, sent with every request</td></tr>
+      <tr><td data-l="In the Guzzle client"><code>timeout</code>, <code>connect_timeout</code></td><td data-l="In the environment"><code>timeout</code> (default 30), <code>connect_timeout</code> (seconds for DNS, TCP and TLS)</td></tr>
+      <tr><td data-l="In the Guzzle client">Retries of idempotent requests</td><td data-l="In the environment"><code>retries</code>: GET, HEAD, OPTIONS, PUT and DELETE after a network error or HTTP 502, 503, 504. A POST is never sent twice.</td></tr>
+      <tr><td data-l="In the Guzzle client">Token kept between calls</td><td data-l="In the environment">Always on: see the token cache below</td></tr>
+     </tbody>
+    </table></div>
+    <h3>The token cache</h3>
+    <p>Tokens are kept in memory and in the <code>multi_faker.token_cache</code> pool until 30 s before they expire, so the next runs and the workers reuse them instead of asking Okta again. The pool holds access tokens only: its keys are hashes of the credentials, so client secrets and passwords are not stored. A <code>401</code> removes the token from both caches.</p>
+    <div class="term"><div class="file"><span>Terminal: forget every cached token</span><button class="copy" type="button">Copy</button></div><pre>bin/console cache:pool:clear multi_faker.token_cache</pre></div>
+    <p class="note">The connection's <code>headers</code> are also sent to the token server. The pool uses the filesystem of the machine that runs multi-faker: in Docker, the <code>php</code> and <code>worker</code> containers each keep their own tokens.</p>
+   </div>
+   <div>
+    <div class="term"><div class="file"><span>Terminal</span></div><pre><span style="color:#ffe600">$ bin/console make:connector</span><span style="color:#a9a8a1">   # interactive; each answer follows its &gt;</span>
+ App name (letters, digits and "_"):
+ &gt; invoices
+
+ Connection type:
+  [0] dbal
+  [1] rest
+  [2] graphql
+ &gt; rest
+
+ Connection name [api]:
+ &gt;
+ Authentication [none]:
+  [0] none
+  [1] bearer
+  [2] api_key
+  [3] client_credentials
+  [4] password
+  [5] token_exchange
+ &gt; password
+ Header sent with every request, as "Name: value" (empty to finish):
+ &gt; x-custom-header: custom-value
+ Header sent with every request, as "Name: value" (empty to finish):
+ &gt; user-agent: acme-fixtures
+ Header sent with every request, as "Name: value" (empty to finish):
+ &gt;
+ Find the token endpoint with the OpenID Connect discovery of an issuer URL? (yes/no) [no]:
+ &gt; yes
+ Scope (empty for none):
+ &gt; openid
+ How the client authenticates to the token endpoint: post (form fields) or basic (Authorization header) [post]:
+  [0] post
+  [1] basic
+ &gt; basic
+ Entities to declare, separated by commas (empty for none):
+ &gt; invoice
+ Environments to add the connection to (separate several with commas) [local]:
+  [0] local
+ &gt; local
+
+ [OK] Created apps/invoices.yaml with connection "invoices.api" (rest).
+
+ * Added "invoices.api" to environments/local.yaml
+
+Set these variables in .env.local
+---------------------------------
+
+INVOICES_API_URL=https://invoices.example.com/api
+INVOICES_API_ISSUER=https://sso.example.com/oauth2/default
+INVOICES_API_CLIENT_ID=multi-faker
+INVOICES_API_CLIENT_SECRET=
+INVOICES_API_USERNAME=
+INVOICES_API_PASSWORD=
+
+ Until they are set, the environments that read them cannot be used.</pre></div>
+    <div class="code"><div class="file"><span>environments/local.yaml, the entry make:connector added</span><button class="copy" type="button">Copy</button></div><pre>  invoices.api:
+    base_uri: '${INVOICES_API_URL}'
+    headers: { x-custom-header: custom-value, user-agent: acme-fixtures }
+    auth:
+      type: password
+      issuer: '${INVOICES_API_ISSUER}'
+      client_id: '${INVOICES_API_CLIENT_ID}'
+      client_secret: '${INVOICES_API_CLIENT_SECRET}'
+      username: '${INVOICES_API_USERNAME}'
+      password: '${INVOICES_API_PASSWORD}'
+      scope: openid
+      client_auth: basic</pre></div>
+    <div class="code"><div class="file"><span>The same entry, with a connect timeout and retries added by hand</span><button class="copy" type="button">Copy</button></div><pre>  invoices.api:
+    base_uri: '${INVOICES_API_URL}'
+    connect_timeout: 3      # seconds for DNS, TCP and TLS
+    retries: 2              # GET, HEAD, OPTIONS, PUT, DELETE after a network error or HTTP 502, 503, 504
+    headers: { x-custom-header: custom-value, user-agent: acme-fixtures }
+    auth:
+      type: password
+      issuer: '${INVOICES_API_ISSUER}'
+      client_id: '${INVOICES_API_CLIENT_ID}'
+      client_secret: '${INVOICES_API_CLIENT_SECRET}'
+      username: '${INVOICES_API_USERNAME}'
+      password: '${INVOICES_API_PASSWORD}'
+      scope: openid
+      client_auth: basic</pre></div>
+    <div class="term"><div class="file"><span>The same, without questions</span><button class="copy" type="button">Copy</button></div><pre>bin/console make:connector invoices rest --entity=invoice \
+  --auth=password --issuer --scope=openid --client-auth=basic \
+  --header='x-custom-header: custom-value' --header='user-agent: acme-fixtures' \
+  --no-interaction</pre></div>
+   </div>
+  </section>
+
+  <section class="plate wide" id="make">
+   <div>
+    <h2>make:connector reference</h2>
+    <p><code>bin/console make:connector [options] [--] &lt;app&gt; &lt;type&gt;</code> creates the app file of one database or API and adds its connection to the environments. Without arguments, it asks for each value. With <code>--no-interaction</code>, it uses the defaults below for what the options do not say.</p>
+    <div class="scroll"><table class="stack">
+     <thead><tr><th>Argument or option</th><th>Default</th><th>What it does</th></tr></thead>
+     <tbody>
+      <tr><td data-l="Argument or option"><code>app</code></td><td data-l="Default">required</td><td data-l="What it does">The app name and file: <code>apps/&lt;app&gt;.yaml</code>. Letters, digits and <code>_</code>, starting with a letter. The command refuses an app that exists.</td></tr>
+      <tr><td data-l="Argument or option"><code>type</code></td><td data-l="Default">required</td><td data-l="What it does"><code>dbal</code> (PostgreSQL, MySQL, MariaDB, SQLite), <code>rest</code> or <code>graphql</code>.</td></tr>
+      <tr><td data-l="Argument or option"><code>--connection</code></td><td data-l="Default"><code>db</code> for dbal, <code>api</code> otherwise</td><td data-l="What it does">The connection name. Environments name it <code>&lt;app&gt;.&lt;connection&gt;</code>.</td></tr>
+      <tr><td data-l="Argument or option"><code>--auth</code></td><td data-l="Default"><code>none</code></td><td data-l="What it does">rest and graphql: <code>bearer</code>, <code>api_key</code>, <code>client_credentials</code>, <code>password</code> or <code>token_exchange</code>.</td></tr>
+      <tr><td data-l="Argument or option"><code>--issuer</code></td><td data-l="Default">off</td><td data-l="What it does">OAuth2: write <code>issuer</code> (OIDC discovery) instead of <code>token_endpoint</code>.</td></tr>
+      <tr><td data-l="Argument or option"><code>--scope</code></td><td data-l="Default">none</td><td data-l="What it does">OAuth2: the scope of the token.</td></tr>
+      <tr><td data-l="Argument or option"><code>--client-auth</code></td><td data-l="Default"><code>post</code></td><td data-l="What it does">OAuth2: <code>basic</code> sends the client id and secret in an <code>Authorization</code> header.</td></tr>
+      <tr><td data-l="Argument or option"><code>--header</code></td><td data-l="Default">none</td><td data-l="What it does">rest and graphql: <code>"Name: value"</code>, sent with every request. Repeat the option.</td></tr>
+      <tr><td data-l="Argument or option"><code>--entity</code></td><td data-l="Default">none</td><td data-l="What it does">An entity skeleton: a table, an endpoint or a mutation, and the options to fill in as comments. Repeat the option, or separate names with commas.</td></tr>
+      <tr><td data-l="Argument or option"><code>--target</code>, <code>-t</code></td><td data-l="Default">every environment</td><td data-l="What it does">The environments that get the connection. Repeat the option.</td></tr>
+      <tr><td data-l="Argument or option"><code>--description</code></td><td data-l="Default">none</td><td data-l="What it does">The description of the app.</td></tr>
+     </tbody>
+    </table></div>
+    <h3>Environment variables</h3>
+    <p>The URL and the credentials of the connection are variables named <code>&lt;APP&gt;_&lt;CONNECTION&gt;_…</code>. Headers, scope and client auth are written as they are. The command prints the variables, with an example value, at the end of its output.</p>
+    <div class="scroll"><table class="stack">
+     <thead><tr><th>Connection</th><th>Variables</th></tr></thead>
+     <tbody>
+      <tr><td data-l="Connection">dbal</td><td data-l="Variables"><code>CRM_DB_URL</code>: the database URL (app <code>crm</code>, connection <code>db</code>)</td></tr>
+      <tr><td data-l="Connection">rest, graphql</td><td data-l="Variables"><code>ORDERS_API_URL</code>: the <code>base_uri</code>, or the GraphQL <code>endpoint</code> (app <code>orders</code>, connection <code>api</code>)</td></tr>
+      <tr><td data-l="Connection"><code>--auth=bearer</code></td><td data-l="Variables"><code>ORDERS_API_TOKEN</code></td></tr>
+      <tr><td data-l="Connection"><code>--auth=api_key</code></td><td data-l="Variables"><code>ORDERS_API_KEY</code></td></tr>
+      <tr><td data-l="Connection"><code>client_credentials</code>, <code>token_exchange</code></td><td data-l="Variables"><code>ORDERS_API_TOKEN_ENDPOINT</code> (or <code>_ISSUER</code> with <code>--issuer</code>), <code>_CLIENT_ID</code>, <code>_CLIENT_SECRET</code></td></tr>
+      <tr><td data-l="Connection"><code>password</code></td><td data-l="Variables">The same, plus <code>_USERNAME</code> and <code>_PASSWORD</code></td></tr>
+     </tbody>
+    </table></div>
+    <h3>What it checks</h3>
+    <ul class="tight">
+     <li>It computes every change before writing. If the workspace does not load with the new app, it writes nothing.</li>
+     <li>It adds the connection at the end of <code>connections</code>, with the indentation of the file, and keeps comments and anchors. It skips an environment that already has the connection.</li>
+     <li>When it cannot edit a file safely, for example a <code>connections</code> map written on one line, it leaves the file as it is and prints the entry to add.</li>
+     <li>It does not add hosts to <code>allowed_hosts</code>: do it for each environment.</li>
+    </ul>
+   </div>
+  </section>
+
   <section class="plate wide" id="trouble">
    <div>
     <h2>Troubleshooting</h2>
@@ -655,11 +918,11 @@ bin/console messenger:consume async    # in a second terminal</pre></div>
      <tbody>
       <tr><td data-l="Message"><code>invalid expression "faker.ucfirst(word())": The function "word" does not exist</code></td><td data-l="Cause and fix">Inside <code>&lt;…&gt;</code>, only the outer call goes to Faker. Nested calls are not prefixed with <code>faker.</code>. Write <code>&lt;word()&gt;</code> alone, or a full expression: <code>=faker.word()</code>.</td></tr>
 <tr><td data-l="Message"><code>invalid expression "sprintf("ORD-%04d", current())": The function "sprintf" does not exist</code></td><td data-l="Cause and fix">Expressions use Symfony ExpressionLanguage, not PHP. Use <code>ORD-{current}</code>, the <code>~</code> concatenation operator, or a PHP fixture file with a closure.</td></tr>
-<tr><td data-l="Message"><code>catalog.product.product_1: POST /products returned HTTP 409: {"error":"sku already exists"}</code></td><td data-l="Cause and fix">The record already exists and the API refuses duplicates. Re-run with <code>--mode=skip_existing</code> (step 13), or tear down the previous run first (step 14).</td></tr>
+<tr><td data-l="Message"><code>catalog.product.product_1: POST /products returned HTTP 409: {"error":"sku already exists"}</code></td><td data-l="Cause and fix">The record already exists and the API refuses duplicates. Re-run with <code>--mode=skip_existing</code> (step 14), or tear down the previous run first (step 15).</td></tr>
 <tr><td data-l="Message"><code>catalog.product.product_1: GET /products?sku=SKU-1 returned HTTP 401: {"error":"invalid or missing X-Api-Key"}</code></td><td data-l="Cause and fix">Wrong or missing API key. Check <code>CATALOG_API_KEY</code> and the <code>header</code> name in the environment file.</td></tr>
-<tr><td data-l="Message"><code>OIDC client_credentials token request to http://127.0.0.1:8099/oauth/token failed (HTTP 401): {"error":"invalid_client"}</code></td><td data-l="Cause and fix">The token server refused the client. Check <code>ORDERS_CLIENT_ID</code> and <code>ORDERS_CLIENT_SECRET</code>; try <code>client_auth: basic</code> if the server wants an <code>Authorization</code> header. Then <code>mf:resume</code> (step 15).</td></tr>
+<tr><td data-l="Message"><code>OIDC client_credentials token request to http://127.0.0.1:8099/oauth/token failed (HTTP 401): {"error":"invalid_client"}</code></td><td data-l="Cause and fix">The token server refused the client. Check <code>ORDERS_API_CLIENT_ID</code> and <code>ORDERS_API_CLIENT_SECRET</code>; try <code>client_auth: basic</code> if the server wants an <code>Authorization</code> header. Then <code>mf:resume</code> (step 16).</td></tr>
 <tr><td data-l="Message"><code>Connection "catalog.api" targets host "localhost.example.com", which environment "local" does not allow (allowed_hosts: localhost, 127.0.0.1).</code></td><td data-l="Cause and fix">The URL points at a host the environment does not allow. Fix the URL, or add the host to <code>allowed_hosts</code>. Checked on real runs only.</td></tr>
-<tr><td data-l="Message"><code>/Users/you/acme-fixtures/environments/local.yaml: environment variable "ORDERS_CLIENT_SECRET" is not set (use "${ORDERS_CLIENT_SECRET:-default}" to provide a default).</code></td><td data-l="Cause and fix">A <code>${NAME}</code> in the environment file has no value. Add it to <code>.env.local</code>, or give a default: <code>${NAME:-value}</code>.</td></tr>
+<tr><td data-l="Message"><code>/Users/you/acme-fixtures/environments/local.yaml: environment variable "ORDERS_API_CLIENT_SECRET" is not set (use "${ORDERS_API_CLIENT_SECRET:-default}" to provide a default).</code></td><td data-l="Cause and fix">A <code>${NAME}</code> in the environment file has no value. Add it to <code>.env.local</code>, or give a default: <code>${NAME:-value}</code>.</td></tr>
      </tbody>
     </table></div>
    </div>
@@ -674,8 +937,10 @@ bin/console messenger:consume async    # in a second terminal</pre></div>
      <li>MySQL: <code>mysql://user:pass@db.acme.internal:3306/crm?serverVersion=8.4&amp;charset=utf8mb4</code></li>
      <li>OIDC provider (Keycloak, Entra ID, Auth0): use <code>issuer</code> instead of <code>token_endpoint</code>. The token endpoint is found through <code>/.well-known/openid-configuration</code>.</li>
      <li>Add every host to <code>allowed_hosts</code>: database, APIs and identity provider.</li>
+     <li>For an app that exists, add its connection to the new file by hand, or create the file before running <code>make:connector</code>: it adds the connection to every environment.</li>
+     <li>Over a slow or busy network, set <code>connect_timeout</code> and <code>retries</code> (<a href="#okta">see the Okta client</a>).</li>
     </ul>
-    <p class="note">The PostgreSQL and MySQL tables and environment below were not run in this walkthrough. The SQL is the same table as in step 4.</p>
+    <p class="note">The PostgreSQL and MySQL tables and environment below were not run in this walkthrough. The SQL is the same table as in step 5.</p>
    </div>
    <div>
     <div class="code"><div class="file"><span>crm schema, PostgreSQL</span><button class="copy" type="button">Copy</button></div><pre>CREATE TABLE customer (
@@ -698,6 +963,8 @@ connections:
     auth: { type: api_key, header: X-Api-Key, key: '${STAGING_CATALOG_API_KEY}' }
   orders.api:
     base_uri: https://orders.staging.acme.internal/api
+    connect_timeout: 3
+    retries: 2
     auth:
       type: client_credentials
       issuer: https://sso.acme.com/realms/staging

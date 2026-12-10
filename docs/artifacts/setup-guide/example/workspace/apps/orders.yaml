@@ -1,19 +1,16 @@
-# Orders: a REST API behind OAuth2 client credentials.
-description: Order management (REST, OAuth2 client credentials)
-
+# Where "orders.api" points is set in environments/<env>.yaml.
+description: 'Order management (REST, OAuth2 client credentials)'
 connections:
-  api:
-    type: rest
+  api: { type: rest }
 
 entities:
   order:
-    natural_key: [reference]
     connection: api
-    endpoint: /orders
+    endpoint: /orders   # POST <base_uri>/orders with the fixture as JSON
     # The API answers 201 with an empty body and "Location: /orders/api/orders/ord_0007".
     identifier_path: 'header:Location | basename'
-    lookup:
-      endpoint: '/orders?reference={reference}'
-      items_path: '$[*]'
-    delete:
-      endpoint: '/orders/{id}'
+    # A field that identifies an existing record, and how to find it, needed by --mode=skip_existing and upsert:
+    natural_key: [reference]
+    lookup: { endpoint: '/orders?reference={reference}', items_path: '$[*]' }
+    # Needed by mf:teardown:
+    delete: { endpoint: '/orders/{id}' }

@@ -31,6 +31,11 @@ final class NullRunLedger implements RunLedger
         throw new MultiFakerException('Run history is disabled: runs cannot be resumed.');
     }
 
+    public function status(string $runId): RunStatus
+    {
+        throw new MultiFakerException('Run history is disabled: runs cannot be resumed.');
+    }
+
     public function entityStatuses(string $runId): array
     {
         return [];

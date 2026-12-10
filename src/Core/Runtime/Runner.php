@@ -27,6 +27,7 @@ use App\Core\Ledger\EntityStatus;
 use App\Core\Ledger\LedgerEntry;
 use App\Core\Ledger\NullRunLedger;
 use App\Core\Ledger\RunLedger;
+use App\Core\Ledger\RunStatus;
 use App\Core\Plan\EntityPlan;
 use App\Core\Plan\Planner;
 use App\Core\Util\Arrays;
@@ -72,7 +73,7 @@ final readonly class Runner
         $fixtures = $this->fixtureLoader->load($this->workspace->fixtureFiles($scenario), array_replace($scenario->parameters, $request->parameters));
         $plan = $this->planner->plan($fixtures, $this->workspace->entity(...));
 
-        $allConnections = $this->workspace->connections($environment);
+        $allConnections = $this->workspace->connections($environment, $plan->connections());
         $connections = [];
         foreach ($plan->connections() as $id) {
             $connections[$id] = $allConnections[$id] ?? throw new ConfigurationException(\sprintf('Unknown connection "%s".', $id));
@@ -121,6 +122,9 @@ final readonly class Runner
      */
     public function resume(string $runId): RunReport
     {
+        if (RunStatus::TornDown === $this->ledger->status($runId)) {
+            throw new MultiFakerException(\sprintf('Run "%s" was torn down: start a new run instead.', $runId));
+        }
         $statuses = $this->ledger->entityStatuses($runId);
         if ([] !== $statuses && [] === array_filter($statuses, static fn (EntityStatus $s): bool => EntityStatus::Completed !== $s)) {
             throw new MultiFakerException(\sprintf('Run "%s" is already complete.', $runId));
@@ -305,12 +309,14 @@ final readonly class Runner
                     $event = new BeforeWrite($plan, $instances, array_map($evaluator->evaluate(...), $instances));
                     $this->dispatch($event);
                     $records = $event->records;
+                    // Fields added by BeforeWrite listeners are written too; captures of earlier steps are not.
+                    $recordFields = array_map(static fn (array $record): array => array_map(strval(...), array_keys($record)), $records);
                     $found = [];
 
                     foreach ($plan->mapping->steps as $i => $step) {
                         $items = [];
                         foreach ($instances as $j => $instance) {
-                            $items[] = new WriteItem($instance->id(), $step->project($records[$j], $instance->definition->fieldNames()), $records[$j]);
+                            $items[] = new WriteItem($instance->id(), $step->project($records[$j], $recordFields[$j]), $records[$j]);
                         }
 
                         foreach ($this->write($handlers[$step->connection], $plan, $i, $mode, $items) as $j => $fields) {
@@ -353,8 +359,8 @@ final readonly class Runner
     }
 
     /**
-     * Updates "!deferred" fields once every entity is written. Records that already existed in the
-     * target (upsert / skip_existing) are left untouched.
+     * Updates "!deferred" fields once every entity is written. Records that skip_existing found in the
+     * target are left untouched; an upsert wrote null into their deferred fields, so they are updated.
      *
      * @param array<string, ConnectionHandlerInterface> $handlers
      * @param array<string, true>                       $existed
@@ -364,6 +370,10 @@ final readonly class Runner
         $involved = $this->involved($plan, $handlers);
         foreach ($involved as $handler) {
             $handler->begin();
+        }
+
+        if (WriteMode::Upsert === $run->mode($plan->mapping)) {
+            $existed = [];
         }
 
         $count = 0;

@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 540" role="img" aria-label="The demo scenario: seven entities in three applications, written in the numbered order. Arrows point to the fixture a field reads. A deferred field and a lookup of existing data are highlighted."><rect width="100%" height="100%" fill="#ffffff"/>
+    <defs>
+     <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+     <g id="badge"><circle r="13" fill="currentColor"/></g>
+    </defs>
+    <g style="color:#111111" font-family="Hanken Grotesk, system-ui, sans-serif">
+     <!-- zones -->
+     <rect x="10" y="10" width="230" height="520" rx="3" fill="#d8d8d4"/>
+     <rect x="255" y="10" width="455" height="520" rx="3" fill="#d8d8d4"/>
+     <rect x="725" y="10" width="265" height="520" rx="3" fill="#d8d8d4"/>
+     <text x="26" y="40" font-size="15" font-weight="700" fill="currentColor">iam</text>
+     <text x="26" y="60" font-size="12.5" fill="#55554f">Keycloak · REST + OIDC</text>
+     <text x="271" y="40" font-size="15" font-weight="700" fill="currentColor">crm</text>
+     <text x="271" y="60" font-size="12.5" fill="#55554f">PostgreSQL · plus Keycloak for agents</text>
+     <text x="741" y="40" font-size="15" font-weight="700" fill="currentColor">billing</text>
+     <text x="741" y="60" font-size="12.5" fill="#55554f">MySQL</text>
+
+     <!-- edges (drawn first) -->
+     <g stroke="currentColor" stroke-width="1.6" fill="none" marker-end="url(#ar)">
+      <path d="M300 300 L212 248"/>
+      <path d="M385 270 L385 186"/>
+      <path d="M385 420 L385 326"/>
+      <path d="M760 210 C 640 230, 560 270, 472 290"/>
+      <path d="M845 340 L845 236"/>
+      <path d="M760 368 C 720 400, 700 430, 672 436"/>
+      <path d="M470 138 C 525 128, 525 170, 472 162"/>
+     </g>
+     <!-- deferred loop: the new part -->
+     <path d="M440 326 C 440 382, 500 382, 500 326" fill="none" stroke="#ffe600" stroke-width="7" stroke-linecap="round"/>
+     <path d="M440 326 C 440 382, 500 382, 500 330" fill="none" stroke="#111" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#ar)" style="color:#111"/>
+     <!-- lookup edge -->
+     <path d="M845 394 L845 446" fill="none" stroke="#ffe600" stroke-width="7"/>
+     <path d="M845 394 L845 446" fill="none" stroke="#111" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#ar)" style="color:#111"/>
+
+     <!-- edge labels -->
+     <g font-size="12.5" fill="currentColor" style="paint-order:stroke;stroke:#d8d8d4;stroke-width:5px;stroke-linejoin:round">
+      <text x="222" y="300">portal_user_id</text>
+      <text x="222" y="316" fill="#55554f">id from Location header</text>
+      <text x="393" y="232">category_id</text>
+      <text x="393" y="380">customer_id</text>
+      <text x="528" y="150">parent_id</text>
+      <text x="528" y="166" fill="#55554f">tree, written in waves</text>
+      <text x="560" y="236">crm_customer_id, email</text>
+      <text x="853" y="292">account_id</text>
+      <text x="688" y="470">sales_agent</text>
+     </g>
+     <g font-size="12.5" font-weight="600">
+      <rect x="508" y="352" width="178" height="22" rx="2" fill="#ffe600"/>
+      <text x="515" y="367" fill="#111">referred_by_id · !deferred</text>
+      <rect x="853" y="408" width="128" height="22" rx="2" fill="#ffe600"/>
+      <text x="860" y="423" fill="#111">[code=EUR] lookup</text>
+     </g>
+
+     <!-- nodes -->
+     <g font-size="14">
+      <g transform="translate(40 194)"><rect width="170" height="56" rx="3" fill="#ffffff" stroke="currentColor" stroke-width="1.6"/><text x="14" y="24" font-weight="700" fill="currentColor">iam.user</text><text x="14" y="43" font-size="12" fill="#55554f">POST /users · 10 fixtures</text></g>
+      <g transform="translate(300 132)"><rect width="170" height="54" rx="3" fill="#ffffff" stroke="currentColor" stroke-width="1.6"/><text x="14" y="24" font-weight="700" fill="currentColor">crm.category</text><text x="14" y="42" font-size="12" fill="#55554f">INSERT … RETURNING</text></g>
+      <g transform="translate(300 272)"><rect width="170" height="54" rx="3" fill="#ffffff" stroke="currentColor" stroke-width="1.6"/><text x="14" y="24" font-weight="700" fill="currentColor">crm.customer</text><text x="14" y="42" font-size="12" fill="#55554f">template + %customers%</text></g>
+      <g transform="translate(300 422)"><rect width="170" height="54" rx="3" fill="#ffffff" stroke="currentColor" stroke-width="1.6"/><text x="14" y="24" font-weight="700" fill="currentColor">crm.contact</text><text x="14" y="42" font-size="12" fill="#55554f">@crm.customer.*</text></g>
+      <g transform="translate(500 414)"><rect width="170" height="62" rx="3" fill="#ffffff" stroke="currentColor" stroke-width="1.6"/><text x="14" y="24" font-weight="700" fill="currentColor">crm.agent</text><text x="14" y="42" font-size="12" fill="#55554f">step 1 Keycloak user</text><text x="14" y="56" font-size="12" fill="#55554f">step 2 row with sso_id</text></g>
+      <g transform="translate(760 182)"><rect width="170" height="54" rx="3" fill="#ffffff" stroke="currentColor" stroke-width="1.6"/><text x="14" y="24" font-weight="700" fill="currentColor">billing.account</text><text x="14" y="42" font-size="12" fill="#55554f">ACC-{current}</text></g>
+      <g transform="translate(760 340)"><rect width="170" height="54" rx="3" fill="#ffffff" stroke="currentColor" stroke-width="1.6"/><text x="14" y="24" font-weight="700" fill="currentColor">billing.invoice</text><text x="14" y="42" font-size="12" fill="#55554f">PHP closures</text></g>
+      <g transform="translate(760 448)"><rect width="170" height="54" rx="3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="6 4"/><text x="14" y="24" font-weight="700" fill="currentColor">billing.currency</text><text x="14" y="42" font-size="12" fill="#55554f">existing rows, not loaded</text></g>
+     </g>
+     <!-- write order -->
+     <g font-size="13" font-weight="700" text-anchor="middle">
+      <use href="#badge" x="40" y="194"/><text x="40" y="199" fill="#ffffff">1</text>
+      <use href="#badge" x="300" y="132"/><text x="300" y="137" fill="#ffffff">2</text>
+      <use href="#badge" x="300" y="272"/><text x="300" y="277" fill="#ffffff">3</text>
+      <use href="#badge" x="300" y="422"/><text x="300" y="427" fill="#ffffff">4</text>
+      <use href="#badge" x="500" y="414"/><text x="500" y="419" fill="#ffffff">5</text>
+      <use href="#badge" x="760" y="182"/><text x="760" y="187" fill="#ffffff">6</text>
+      <use href="#badge" x="760" y="340"/><text x="760" y="345" fill="#ffffff">7</text>
+     </g>
+    </g>
+   </svg>

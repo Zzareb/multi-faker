@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 210" role="img" aria-label="Run states: running ends as completed or failed; a failed run resumes to running; a completed or failed run can be torn down."><rect width="100%" height="100%" fill="#ffffff"/>
+      <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <g style="color:#111111" font-family="Hanken Grotesk, system-ui, sans-serif" font-size="14">
+       <g stroke="currentColor" stroke-width="1.6" fill="none" marker-end="url(#ar2)">
+        <path d="M150 60 L262 60"/>
+        <path d="M150 74 C 190 120, 220 150, 262 152"/>
+        <path d="M262 164 C 200 200, 110 190, 92 90"/>
+        <path d="M382 60 L480 60"/>
+        <path d="M382 152 C 430 150, 450 110, 480 76"/>
+       </g>
+       <g stroke="currentColor" stroke-width="1.6">
+        <rect x="30" y="38" width="120" height="44" rx="3" fill="#ffffff"/>
+        <rect x="262" y="38" width="120" height="44" rx="3" fill="#ffffff"/>
+        <rect x="262" y="130" width="120" height="44" rx="3" fill="#ffffff"/>
+        <rect x="480" y="38" width="130" height="44" rx="3" fill="#d8d8d4"/>
+       </g>
+       <g font-weight="700" fill="currentColor" text-anchor="middle">
+        <text x="90" y="65">running</text><text x="322" y="65">completed</text><text x="322" y="157">failed</text><text x="545" y="65">torn down</text>
+       </g>
+       <g font-size="12.5" fill="#55554f" style="paint-order:stroke;stroke:#ffffff;stroke-width:5px">
+        <text x="160" y="50">all entities</text>
+        <text x="186" y="130">error</text>
+        <text x="120" y="200">mf:resume</text>
+        <text x="392" y="50">mf:teardown</text>
+       </g>
+      </g>
+     </svg>

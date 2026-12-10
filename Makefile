@@ -7,7 +7,7 @@ DC        = docker compose
 TARGET   ?= local
 
 .DEFAULT_GOAL := help
-.PHONY: help install up down demo-up demo-down validate plan demo-dry demo-load load-test test test-db phpstan cs cs-fix rector qa
+.PHONY: help install up down demo-up demo-down validate plan demo-dry demo-load load-test test test-db phpstan cs cs-fix rector qa docs-md
 
 help: ## List targets
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -67,3 +67,6 @@ rector: ## Preview automated refactorings
 	$(PHP) -d memory_limit=1G vendor/bin/rector process --dry-run
 
 qa: cs phpstan rector test ## Everything CI runs
+
+docs-md: ## Write the Markdown copies of the HTML pages in docs/artifacts
+	for page in docs/artifacts/*/index.html; do bin/html2md.py "$$page" "$${page%index.html}README.md"; done

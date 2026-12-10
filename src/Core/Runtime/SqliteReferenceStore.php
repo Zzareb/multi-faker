@@ -27,7 +27,7 @@ final class SqliteReferenceStore implements ReferenceStore
     /** @var list<array{string, string, string}> */
     private array $buffer = [];
 
-    /** @var array<string, list<string>> entity => keys in write order */
+    /** @var array<string, array<string>> entity => key => key, in first write order */
     private array $keys = [];
 
     /** @var array<string, array<string, list<string>>> */
@@ -61,7 +61,7 @@ final class SqliteReferenceStore implements ReferenceStore
     {
         $retained = $this->retained[$entity] ?? null;
         $this->buffer[] = [$entity, $key, serialize(null === $retained ? $record : array_intersect_key($record, $retained))];
-        $this->keys[$entity][] = $key;
+        $this->keys[$entity][$key] = $key;
         unset($this->patternCache[$entity]);
 
         if (\count($this->buffer) >= self::FLUSH_EVERY) {
@@ -97,7 +97,7 @@ final class SqliteReferenceStore implements ReferenceStore
             return $this->patternCache[$entity][$pattern];
         }
 
-        $keys = $this->keys[$entity] ?? [];
+        $keys = array_values($this->keys[$entity] ?? []);
         if ('*' !== $pattern) {
             $keys = array_values(array_filter($keys, static fn (string $key): bool => fnmatch($pattern, $key)));
         }

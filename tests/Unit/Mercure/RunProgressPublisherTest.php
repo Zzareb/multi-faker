@@ -59,6 +59,24 @@ final class RunProgressPublisherTest extends KernelTestCase
         self::assertSame([], $this->updates);
     }
 
+    public function testTheNextRunTriesTheHubAgain(): void
+    {
+        $calls = 0;
+        $publisher = $this->publisher(static function () use (&$calls): string {
+            if (1 === ++$calls) {
+                throw new \RuntimeException('hub down');
+            }
+
+            return 'id';
+        });
+        $run = $this->preparedRun();
+
+        $publisher->onRunStarted(new RunStarted($run, 'run-1'));
+        $publisher->onRunStarted(new RunStarted($run, 'run-2'));
+
+        self::assertCount(1, $this->updates, 'a worker runs many messages: one hub error must not silence the next runs');
+    }
+
     /**
      * @param callable(Update): string $hub
      */

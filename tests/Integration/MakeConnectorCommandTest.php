@@ -57,38 +57,44 @@ final class MakeConnectorCommandTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{list<string>, string, array<string, string>}>
+     * @return iterable<string, array{array<string, string|bool|list<string>>, string, array<string, string>}>
      */
     public static function connectors(): iterable
     {
-        yield 'database' => [['billing', 'dbal', '--entity=invoice,invoice_line'], 'billing.db', ['BILLING_DB_URL' => 'sqlite:///:memory:']];
-        yield 'api key' => [['catalog', 'rest', '--auth=api_key', '--entity=product'], 'catalog.api', ['CATALOG_API_URL' => 'https://catalog.test', 'CATALOG_API_KEY' => 'key']];
-        yield 'client credentials' => [['orders', 'rest', '--auth=client_credentials', '--connection=backend', '--entity=order'], 'orders.backend', [
+        yield 'database' => [['app' => 'billing', 'type' => 'dbal', '--entity' => ['invoice,invoice_line']], 'billing.db', ['BILLING_DB_URL' => 'sqlite:///:memory:']];
+        yield 'api key' => [['app' => 'catalog', 'type' => 'rest', '--auth' => 'api_key', '--entity' => ['product']], 'catalog.api', ['CATALOG_API_URL' => 'https://catalog.test', 'CATALOG_API_KEY' => 'key']];
+        yield 'client credentials' => [['app' => 'orders', 'type' => 'rest', '--auth' => 'client_credentials', '--connection' => 'backend', '--entity' => ['order']], 'orders.backend', [
             'ORDERS_BACKEND_URL' => 'https://orders.test', 'ORDERS_BACKEND_TOKEN_ENDPOINT' => 'https://sso.test/token', 'ORDERS_BACKEND_CLIENT_ID' => 'id', 'ORDERS_BACKEND_CLIENT_SECRET' => 'secret',
         ]];
-        yield 'graphql with password' => [['shop', 'graphql', '--auth=password', '--entity=product'], 'shop.api', [
+        yield 'okta password client behind a gateway' => [[
+            'app' => 'orders', 'type' => 'rest', '--auth' => 'password', '--issuer' => true, '--scope' => 'openid', '--client-auth' => 'basic',
+            '--header' => ['x-custom-header: custom-value', 'user-agent: multi-faker'], '--entity' => ['order'],
+        ], 'orders.api', [
+            'ORDERS_API_URL' => 'https://gateway.test/orders', 'ORDERS_API_ISSUER' => 'https://okta.test/oauth2/default', 'ORDERS_API_CLIENT_ID' => 'id', 'ORDERS_API_CLIENT_SECRET' => 'secret', 'ORDERS_API_USERNAME' => 'user', 'ORDERS_API_PASSWORD' => 'password',
+        ]];
+        yield 'graphql with password' => [['app' => 'shop', 'type' => 'graphql', '--auth' => 'password', '--entity' => ['product']], 'shop.api', [
             'SHOP_API_URL' => 'https://shop.test/graphql', 'SHOP_API_TOKEN_ENDPOINT' => 'https://sso.test/token', 'SHOP_API_CLIENT_ID' => 'id', 'SHOP_API_CLIENT_SECRET' => 'secret', 'SHOP_API_USERNAME' => 'user', 'SHOP_API_PASSWORD' => 'password',
         ]];
     }
 
     /**
-     * @param list<string>          $arguments
-     * @param array<string, string> $variables
+     * @param array<string, string|bool|list<string>> $input
+     * @param array<string, string>                   $variables
      */
     #[DataProvider('connectors')]
-    public function testTheConnectorIsAcceptedByItsHandler(array $arguments, string $connectionId, array $variables): void
+    public function testTheConnectorIsAcceptedByItsHandler(array $input, string $connectionId, array $variables): void
     {
         $tester = $this->tester();
-        $tester->execute(['app' => $arguments[0], 'type' => $arguments[1], ...$this->options(\array_slice($arguments, 2))], ['interactive' => false]);
+        $tester->execute($input, ['interactive' => false]);
 
         $tester->assertCommandIsSuccessful();
-        foreach ($variables as $name => $value) {
+        foreach (array_keys($variables) as $name) {
             self::assertStringContainsString($name.'=', $tester->getDisplay(), 'the variable is listed for .env.local');
         }
 
         $variables['CRM_DATABASE_URL'] = 'sqlite:///:memory:';
         $workspace = new WorkspaceLoader($this->directory, $this->handlers, new EnvVarInterpolator(static fn (string $name): ?string => $variables[$name] ?? null));
-        self::assertNotSame([], $workspace->app($arguments[0])->entities);
+        self::assertNotSame([], $workspace->app(explode('.', $connectionId)[0])->entities);
         foreach (['local', 'ci'] as $environment) {
             $this->handlers->connect($workspace->connections($workspace->environment($environment))[$connectionId]);
         }
@@ -97,7 +103,7 @@ final class MakeConnectorCommandTest extends TestCase
     public function testAsksWhatTheArgumentsDoNotSay(): void
     {
         $tester = $this->tester();
-        $tester->setInputs(['catalog', 'rest', '', 'api_key', 'product, category', 'ci']);
+        $tester->setInputs(['catalog', 'rest', '', 'api_key', '', 'product, category', 'ci']);
         $tester->execute([]);
 
         $tester->assertCommandIsSuccessful();
@@ -105,6 +111,55 @@ final class MakeConnectorCommandTest extends TestCase
         self::assertStringContainsString("  category:\n", (string) file_get_contents($this->directory.'/apps/catalog.yaml'));
         self::assertStringContainsString('catalog.api:', (string) file_get_contents($this->directory.'/environments/ci.yaml'));
         self::assertSame(self::ENVIRONMENT, file_get_contents($this->directory.'/environments/local.yaml'), 'only the chosen environment changes');
+    }
+
+    public function testTheDefaultEnvironmentsAreAllOfThem(): void
+    {
+        // phpunit.dist.xml hides warnings raised in vendor/, where the question helper renders the default.
+        $warnings = [];
+        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
+            $warnings[] = $message;
+
+            return true;
+        });
+        try {
+            $tester = $this->tester();
+            $tester->setInputs(['catalog', 'rest', '', 'none', '', '', '']);
+            $tester->execute([]);
+        } finally {
+            restore_error_handler();
+        }
+
+        self::assertSame([], $warnings);
+        $tester->assertCommandIsSuccessful();
+        self::assertStringContainsString('catalog.api:', (string) file_get_contents($this->directory.'/environments/ci.yaml'));
+        self::assertStringContainsString('catalog.api:', (string) file_get_contents($this->directory.'/environments/local.yaml'));
+    }
+
+    public function testAsksForTheHeadersAndTheOauth2Options(): void
+    {
+        $tester = $this->tester();
+        $tester->setInputs(['orders', 'rest', '', 'password', 'x-custom-header: custom-value', 'user-agent: multi-faker', '', 'yes', 'openid', 'basic', 'order', 'local']);
+        $tester->execute([]);
+
+        $tester->assertCommandIsSuccessful();
+        self::assertStringContainsString(<<<'YAML'
+              orders.api:
+                base_uri: '${ORDERS_API_URL}'
+                headers: { x-custom-header: custom-value, user-agent: multi-faker }
+                auth:
+                  type: password
+                  issuer: '${ORDERS_API_ISSUER}'
+            YAML, (string) file_get_contents($this->directory.'/environments/local.yaml'));
+        self::assertStringContainsString("      scope: openid\n      client_auth: basic\n", (string) file_get_contents($this->directory.'/environments/local.yaml'));
+    }
+
+    public function testRejectsAnInvalidHeader(): void
+    {
+        $tester = $this->tester();
+
+        self::assertSame(Command::INVALID, $tester->execute(['app' => 'orders', 'type' => 'rest', '--header' => ['x-custom-header custom-value']], ['interactive' => false]));
+        self::assertStringContainsString('Invalid header "x-custom-header custom-value"', $tester->getDisplay());
     }
 
     public function testWritesNothingWhenTheAppExistsOrTheEnvironmentIsUnknown(): void
@@ -118,6 +173,22 @@ final class MakeConnectorCommandTest extends TestCase
         self::assertStringContainsString('Unknown environment "staging"', $tester->getDisplay());
         self::assertFileDoesNotExist($this->directory.'/apps/billing.yaml');
         self::assertSame(self::ENVIRONMENT, file_get_contents($this->directory.'/environments/local.yaml'));
+    }
+
+    public function testWritesNothingWhenAFileCannotBeWritten(): void
+    {
+        $ci = (string) file_get_contents($this->directory.'/environments/ci.yaml');
+        chmod($this->directory.'/environments/local.yaml', 0o444);
+        $tester = $this->tester();
+
+        try {
+            self::assertSame(Command::FAILURE, $tester->execute(['app' => 'billing', 'type' => 'dbal'], ['interactive' => false]));
+        } finally {
+            chmod($this->directory.'/environments/local.yaml', 0o644);
+        }
+        self::assertStringContainsString('Cannot write environments/local.yaml', $tester->getDisplay(true));
+        self::assertFileDoesNotExist($this->directory.'/apps/billing.yaml');
+        self::assertSame($ci, file_get_contents($this->directory.'/environments/ci.yaml'));
     }
 
     public function testShowsTheEntryOfAnEnvironmentItCannotEdit(): void
@@ -138,21 +209,5 @@ final class MakeConnectorCommandTest extends TestCase
         $application->addCommand(new MakeConnectorCommand(new WorkspaceLoader($this->directory, $this->handlers), $this->handlers, new ConnectorScaffolder()));
 
         return new CommandTester($application->find('make:connector'));
-    }
-
-    /**
-     * @param list<string> $options "--name=value"
-     *
-     * @return array<string, string|list<string>>
-     */
-    private function options(array $options): array
-    {
-        $input = [];
-        foreach ($options as $option) {
-            [$name, $value] = explode('=', $option, 2);
-            $input[$name] = '--entity' === $name ? [$value] : $value;
-        }
-
-        return $input;
     }
 }
