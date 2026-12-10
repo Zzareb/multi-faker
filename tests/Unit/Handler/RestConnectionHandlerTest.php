@@ -77,6 +77,21 @@ final class RestConnectionHandlerTest extends TestCase
         $handler->write($this->entity(), $this->step(), WriteMode::Insert, [$this->item('conflict', ['username' => 'conflict'])]);
     }
 
+    public function testAFailedBatchReportsItsOwnErrorNotTheHttpClientOne(): void
+    {
+        $handler = $this->connect();
+
+        // Two failing requests in one concurrent batch: the second response must not be left unread,
+        // or its destructor throws the HTTP client's generic "409 Conflict returned for ..." instead.
+        $this->expectException(HandlerException::class);
+        $this->expectExceptionMessageIsOrContains('iam.user.conflict: POST /admin/users returned HTTP 409');
+
+        $handler->write($this->entity(), $this->step(), WriteMode::Insert, [
+            $this->item('conflict', ['username' => 'conflict']),
+            $this->item('conflict_too', ['username' => 'conflict']),
+        ]);
+    }
+
     private function connect(): ConnectionHandlerInterface
     {
         $client = new MockHttpClient(function (string $method, string $url, array $options): MockResponse {

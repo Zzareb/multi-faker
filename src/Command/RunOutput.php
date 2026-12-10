@@ -71,7 +71,7 @@ final class RunOutput
             $report->environment,
             $report->seconds,
             $report->seed,
-            $restored > 0 ? \sprintf(', %d restored from the failed run', $restored) : '',
+            ($restored > 0 ? \sprintf(', %d restored from the failed run', $restored) : '').(($existing = array_sum($report->existing)) > 0 ? \sprintf(', %d already existed', $existing) : ''),
         ));
         if (!$report->dryRun && null !== $report->runId) {
             $this->io->writeln(\sprintf(' Run <info>%s</info>: <comment>bin/console mf:teardown %1$s</comment> deletes what it created.', $report->runId));

@@ -123,8 +123,9 @@ final class RunnerTest extends TestCase
         $customers = $this->crm->fetchAllAssociative('SELECT * FROM customer ORDER BY id');
         $posts = $this->posts;
 
-        $this->runner()->run(new RunRequest('main', 'test', mode: WriteMode::SkipExisting, truncate: false));
+        $report = $this->runner()->run(new RunRequest('main', 'test', mode: WriteMode::SkipExisting, truncate: false));
 
+        self::assertSame($report->written, $report->existing, 'every fixture was found, none created');
         self::assertSame($customers, $this->crm->fetchAllAssociative('SELECT * FROM customer ORDER BY id'));
         self::assertEquals(10, $this->billing->fetchOne('SELECT COUNT(*) FROM account'));
         self::assertSame($posts, $this->posts, 'existing users are looked up, not created again');

@@ -305,18 +305,25 @@ final readonly class RestConnectionHandler implements ConnectionHandlerInterface
                 }
 
                 $retry = [];
+                $error = null;
+                // Every response is read before failing: an unread error response throws the HTTP
+                // client's own exception when it is destroyed, which would hide this one.
                 foreach ($responses as $i => $response) {
                     $status = $response->getStatusCode();
+                    $body = $response->getContent(false);
                     if (401 === $status && 1 === $attempt) {
                         $retry[$i] = $chunk[$i];
                         continue;
                     }
-                    $body = $response->getContent(false);
                     $accept = $chunk[$i]['accept'];
                     if (null === $accept ? ($status < 200 || $status >= 300) : !\in_array($status, $accept, true)) {
-                        throw new HandlerException(\sprintf('%s: %s %s returned HTTP %d: %s', $chunk[$i]['fixture'], $chunk[$i]['method'], $chunk[$i]['url'], $status, mb_substr($body, 0, 500)));
+                        $error ??= new HandlerException(\sprintf('%s: %s %s returned HTTP %d: %s', $chunk[$i]['fixture'], $chunk[$i]['method'], $chunk[$i]['url'], $status, mb_substr($body, 0, 500)));
+                        continue;
                     }
                     $results[$i] = ['status' => $status, 'headers' => $response->getHeaders(false), 'body' => $body];
+                }
+                if ($error instanceof HandlerException) {
+                    throw $error;
                 }
 
                 if ([] !== $retry) {

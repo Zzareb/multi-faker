@@ -188,21 +188,29 @@ final readonly class GraphQlConnectionHandler implements ConnectionHandlerInterf
                 }
 
                 $retry = [];
+                $error = null;
+                // Every response is read before failing: an unread error response throws the HTTP
+                // client's own exception when it is destroyed, which would hide this one.
                 foreach ($responses as $i => $response) {
                     $status = $response->getStatusCode();
+                    $body = $response->getContent(false);
                     if (401 === $status && 1 === $attempt) {
                         $retry[$i] = $chunk[$i];
                         continue;
                     }
-                    $body = $response->getContent(false);
                     if ($status < 200 || $status >= 300) {
-                        throw new HandlerException(\sprintf('%s: GraphQL endpoint returned HTTP %d: %s', $items[$i]->fixtureId, $status, mb_substr($body, 0, 500)));
+                        $error ??= new HandlerException(\sprintf('%s: GraphQL endpoint returned HTTP %d: %s', $items[$i]->fixtureId, $status, mb_substr($body, 0, 500)));
+                        continue;
                     }
                     $errors = new JsonCrawler($body)->find('$.errors[*].message');
                     if ([] !== $errors) {
-                        throw new HandlerException(\sprintf('%s: GraphQL errors: %s', $items[$i]->fixtureId, implode('; ', array_map(static fn (mixed $m): string => \is_scalar($m) ? (string) $m : 'unknown error', $errors))));
+                        $error ??= new HandlerException(\sprintf('%s: GraphQL errors: %s', $items[$i]->fixtureId, implode('; ', array_map(static fn (mixed $m): string => \is_scalar($m) ? (string) $m : 'unknown error', $errors))));
+                        continue;
                     }
                     $results[$i] = $body;
+                }
+                if ($error instanceof HandlerException) {
+                    throw $error;
                 }
                 if ([] !== $retry) {
                     $this->authenticator->invalidate();

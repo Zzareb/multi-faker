@@ -137,6 +137,8 @@ final readonly class Runner
         $written = [];
         $restored = [];
         $deferred = [];
+        /** @var array<string, array<string, true>> $existed entity => keys found in the target */
+        $existed = [];
 
         if (null !== $resumeRunId) {
             $ledger->reopen($resumeRunId);
@@ -165,8 +167,6 @@ final readonly class Runner
                 $this->truncate($run, $handlers);
             }
 
-            /** @var array<string, array<string, true>> $existed entity => keys found in the target */
-            $existed = [];
             foreach ($run->plan->entities as $plan) {
                 $status = $statuses[$plan->entity] ?? EntityStatus::Pending;
                 if (EntityStatus::Completed === $status) {
@@ -216,7 +216,7 @@ final readonly class Runner
             }
         }
 
-        $report = new RunReport($run->scenario->name, $run->environment->name, $run->seed, $run->request->dryRun, $written, microtime(true) - $started, $runId, $restored, $deferred);
+        $report = new RunReport($run->scenario->name, $run->environment->name, $run->seed, $run->request->dryRun, $written, microtime(true) - $started, $runId, $restored, $deferred, array_map(\count(...), $existed));
         $ledger->completed($runId, $report);
         $this->dispatch(new RunCompleted($report));
 

@@ -23,7 +23,8 @@ use Twig\Environment;
 
 /**
  * Publishes the progress of runs to Mercure as Turbo Streams: the run page (/runs/{id}) updates live.
- * Publishing is best effort: without a reachable hub, runs go on and a warning is logged once.
+ * Publishing is best effort: without a reachable hub (CLI runs often have none), runs go on and an
+ * info message is logged once.
  */
 final class RunProgressPublisher
 {
@@ -164,7 +165,7 @@ final class RunProgressPublisher
             $this->hub->publish(new Update(self::topic($this->runId), $this->twig->render('run/progress.stream.html.twig', ['run' => $summary])));
         } catch (\Throwable $e) {
             $this->hubDown = true;
-            $this->logger->warning('Live progress disabled: cannot publish to Mercure ({message}).', ['message' => $e->getMessage()]);
+            $this->logger->info('Live progress disabled: cannot publish to Mercure ({message}).', ['message' => $e->getMessage()]);
         }
     }
 }
