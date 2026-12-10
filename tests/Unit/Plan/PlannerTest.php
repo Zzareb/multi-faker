@@ -6,6 +6,7 @@ namespace App\Tests\Unit\Plan;
 
 use App\Core\Config\EntityMapping;
 use App\Core\Config\StepMapping;
+use App\Core\Exception\FixtureException;
 use App\Core\Exception\PlanException;
 use App\Core\Fixture\FixtureLoader;
 use App\Core\Fixture\FixtureSet;
@@ -50,6 +51,17 @@ final class PlannerTest extends TestCase
             'crm.customer' => ['customer_{1..3}' => ['email' => 'c{current}@x.test']],
             'billing.account' => ['account_{1..4}' => ['customer_id' => '@crm.customer.customer_{current}']],
         ]);
+    }
+
+    public function testDuplicateKeysAreFoundWithoutReferences(): void
+    {
+        $this->expectException(FixtureException::class);
+        $this->expectExceptionMessageIsOrContains('Fixture "crm.customer.customer_3" is defined twice');
+
+        $this->plan(['crm.customer' => [
+            'customer_{1..3}' => ['email' => 'c{current}@x.test'],
+            'customer_{3..4}' => ['email' => 'd{current}@x.test'],
+        ]]);
     }
 
     public function testDeferredReferencesBreakCyclesAndAllowRandomSelfReferences(): void

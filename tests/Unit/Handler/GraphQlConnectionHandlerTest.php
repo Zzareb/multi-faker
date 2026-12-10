@@ -17,6 +17,7 @@ use App\Handler\GraphQl\GraphQlHandlerFactory;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
+use Symfony\Component\HttpClient\Response\MockResponse;
 
 /**
  * A fake product API: createProduct, product(sku), updateProduct, deleteProduct.
@@ -59,6 +60,24 @@ final class GraphQlConnectionHandlerTest extends TestCase
         $this->expectExceptionMessageIsOrContains('GraphQL errors: sku is required');
 
         $this->connect()->write($entity, $entity->steps[0], WriteMode::Insert, [$this->item(['name' => 'No sku'])]);
+    }
+
+    public function testAnHtmlAnswerInABatchKeepsItsFixture(): void
+    {
+        $client = new MockHttpClient(static fn (string $method, string $url, array $options): MockResponse => str_contains(\is_string($options['body'] ?? null) ? $options['body'] : '', 'FIRST')
+            ? new MockResponse('<html>Bad gateway</html>')
+            : new MockResponse('{"errors":[{"message":"boom"}]}', ['http_code' => 500]));
+        $handler = new HandlerRegistry([new GraphQlHandlerFactory($client)])
+            ->connect(new ConnectionDefinition('shop', 'api', 'graphql', ['endpoint' => 'https://shop.test/graphql']));
+        $entity = $this->entity([]);
+
+        $this->expectException(HandlerException::class);
+        $this->expectExceptionMessageIsOrContains('shop.product.first: GraphQL endpoint returned an invalid answer: <html>Bad gateway</html>');
+
+        $handler->write($entity, $entity->steps[0], WriteMode::Insert, [
+            new WriteItem('shop.product.first', ['sku' => 'FIRST'], ['sku' => 'FIRST']),
+            new WriteItem('shop.product.second', ['sku' => 'SECOND'], ['sku' => 'SECOND']),
+        ]);
     }
 
     public function testSkipExistingAndUpsertLookUpByNaturalKey(): void

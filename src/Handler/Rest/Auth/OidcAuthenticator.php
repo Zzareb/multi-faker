@@ -31,6 +31,9 @@ final class OidcAuthenticator implements Authenticator
 
     private ?string $tokenEndpoint = null;
 
+    /** @var array{token: string, expires: float}|null the client's own token, exchanged for each subject */
+    private ?array $actorToken = null;
+
     /**
      * @param array<string, mixed> $config resolved by RestHandlerFactory
      */
@@ -39,6 +42,7 @@ final class OidcAuthenticator implements Authenticator
         private readonly string $grant,
         private readonly array $config,
         private readonly ?CacheInterface $cache = null,
+        private readonly string $secret = '',
     ) {
     }
 
@@ -58,6 +62,7 @@ final class OidcAuthenticator implements Authenticator
     public function invalidate(): void
     {
         $this->tokens = [];
+        $this->actorToken = null;
         foreach (array_keys($this->cacheKeys) as $key) {
             $this->cache?->delete($key);
         }
@@ -81,11 +86,12 @@ final class OidcAuthenticator implements Authenticator
             return $this->fetch($subject);
         }
 
-        // The key depends on every value that changes the token. It is a hash, so no secret is stored in it.
-        $key = 'oidc_token.'.hash('sha256', serialize([$this->grant, $subject, array_intersect_key($this->config, array_flip([
+        // The key depends on every value that changes the token. It is an HMAC keyed by the application
+        // secret, so the credentials can neither be read from it nor guessed offline from a copy of the cache.
+        $key = 'oidc_token.'.hash_hmac('sha256', serialize([$this->grant, $subject, array_intersect_key($this->config, array_flip([
             'token_endpoint', 'issuer', 'client_id', 'client_secret', 'client_auth', 'scope', 'audience',
             'username', 'password', 'subject_token', 'requested_token_type',
-        ]))]));
+        ]))]), $this->secret);
         $this->cacheKeys[$key] = true;
 
         $cached = $this->cache->get($key, function (ItemInterface $item) use ($subject): array {
@@ -117,7 +123,7 @@ final class OidcAuthenticator implements Authenticator
             ],
             'token_exchange' => array_filter([
                 'grant_type' => self::TOKEN_EXCHANGE,
-                'subject_token' => $this->optional($this->config, 'subject_token') ?? $this->request(['grant_type' => 'client_credentials'])['token'],
+                'subject_token' => $this->optional($this->config, 'subject_token') ?? $this->actorToken()['token'],
                 'subject_token_type' => self::ACCESS_TOKEN_TYPE,
                 'requested_token_type' => $this->optional($this->config, 'requested_token_type') ?? self::ACCESS_TOKEN_TYPE,
                 'requested_subject' => $subject,
@@ -126,6 +132,18 @@ final class OidcAuthenticator implements Authenticator
         };
 
         return $this->request($body);
+    }
+
+    /**
+     * @return array{token: string, expires: float}
+     */
+    private function actorToken(): array
+    {
+        if (null === $this->actorToken || $this->actorToken['expires'] <= microtime(true)) {
+            $this->actorToken = $this->request(['grant_type' => 'client_credentials']);
+        }
+
+        return $this->actorToken;
     }
 
     /**
@@ -174,6 +192,11 @@ final class OidcAuthenticator implements Authenticator
             $issuer = $this->optional($this->config, 'issuer') ?? throw new HandlerException('OIDC authentication needs "issuer" or "token_endpoint".');
             $discovery = $this->client->request('GET', rtrim($issuer, '/').'/.well-known/openid-configuration')->toArray();
             $endpoint = \is_string($discovery['token_endpoint'] ?? null) ? $discovery['token_endpoint'] : throw new HandlerException(\sprintf('No token_endpoint in the discovery document of %s.', $issuer));
+            // allowed_hosts is checked against the issuer host before the discovery document is read.
+            $host = parse_url($endpoint, \PHP_URL_HOST);
+            if ($host !== parse_url($issuer, \PHP_URL_HOST)) {
+                throw new HandlerException(\sprintf('The discovery document of %s names a token endpoint on another host (%s): set "token_endpoint" instead of "issuer".', $issuer, \is_string($host) ? $host : $endpoint));
+            }
         }
 
         return $this->tokenEndpoint = $endpoint;

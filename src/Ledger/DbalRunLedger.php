@@ -115,6 +115,11 @@ final class DbalRunLedger implements RunLedger
         );
     }
 
+    public function status(string $runId): RunStatus
+    {
+        return $this->summary($runId)->status;
+    }
+
     public function entityStatuses(string $runId): array
     {
         $statuses = [];

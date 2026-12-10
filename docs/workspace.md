@@ -2,7 +2,8 @@
 
 A workspace describes the information system (apps), where it runs (environments) and the datasets
 (scenarios and fixtures). The default is `workspace/`; set `MULTI_FAKER_WORKSPACE` to use another
-directory, for example a separate Git repository shared by several teams.
+directory, for example a separate Git repository shared by several teams. [glossary.md](glossary.md) defines
+the terms.
 
 ## Apps: `apps/<app>.yaml`
 
@@ -24,7 +25,8 @@ entities:
     table: customer
 ```
 
-The app name is the file name (or `name:`). App, connection and entity names use letters, digits and `_`.
+The app name is the file name (or `name:`). App, connection and entity names start with a letter and use
+letters, digits and `_`.
 
 ### Create an app with `make:connector`
 
@@ -179,10 +181,10 @@ auth:
 
 Tokens are cached until 30 s before they expire, in memory and in the `multi_faker.token_cache` pool
 (`config/packages/cache.yaml`), so that other runs and workers reuse them. The pool holds access tokens only:
-its keys are hashes of the credentials, so client secrets and passwords are not stored. A `401` response
-removes the token from both caches and retries the request once. With `token_exchange`, a fixture field
-`_as: some.user` makes that fixture's request on behalf of that user (RFC 8693 `requested_subject`, as in
-Keycloak impersonation).
+its keys are HMACs of the credentials keyed by `APP_SECRET`, so client secrets and passwords are not stored.
+The default pool writes the tokens to `var/cache`. A `401` response removes the token from both caches and
+retries the request once. With `token_exchange`, a fixture field `_as: some.user` makes that fixture's request
+on behalf of that user (RFC 8693 `requested_subject`, as in Keycloak impersonation).
 
 ### `graphql` handler
 
@@ -246,6 +248,11 @@ parameters:                 # %name% in fixture keys and values; --param name=va
   customers: 50
 reference_store: memory     # or sqlite: keeps referenced fields on disk, for millions of fixtures
 ```
+
+Truncation runs in reverse dependency order. On PostgreSQL it is `TRUNCATE … RESTART IDENTITY CASCADE`, so it
+also empties every table with a foreign key to a truncated table, including tables that the scenario does not
+load. On MySQL, foreign key checks are turned off during the truncation, and rows of other tables that pointed to
+the deleted rows stay.
 
 Precedence of write modes: `--mode` on the command line, then the entity's `mode`, then the scenario's `mode`.
 A scenario-level `upsert`/`skip_existing` falls back to `insert` for entities without a natural key. An
@@ -325,7 +332,8 @@ matches, fail the fixture. When the scenario also loads that entity, it is loade
 ### Deferred fields
 
 `!deferred` (or `$f->deferred('@…')` in PHP) sets a field after every entity is written. The field is first
-written as `null`, so the column must accept `null`. Then one update per fixture sets the value. A deferred
+written as `null`, so the column must accept `null`. Then one update per fixture sets the value. With
+`skip_existing`, rows that already existed keep their value; with `upsert`, they get the new value. A deferred
 reference adds no ordering constraint, so it breaks cycles between entities (`a.b_id` and `b.a_id`), and it
 can point to a random fixture of the same entity:
 

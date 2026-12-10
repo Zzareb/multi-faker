@@ -13,6 +13,7 @@ use App\Core\Handler\WriteItem;
 use App\Core\Util\Arrays;
 use App\Handler\Rest\Auth\Authenticator;
 use Symfony\Component\JsonPath\JsonCrawler;
+use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
@@ -299,6 +300,10 @@ final readonly class RestConnectionHandler implements ConnectionHandlerInterface
             for ($attempt = 1; $attempt <= 2 && [] !== $chunk; ++$attempt) {
                 $responses = [];
                 foreach ($chunk as $i => $request) {
+                    // An absolute URL would replace base_uri, and its host is not checked against allowed_hosts.
+                    if (1 === preg_match('#^([A-Za-z][A-Za-z0-9+.\-]*:|//)#', $request['url'])) {
+                        throw new HandlerException(\sprintf('%s: endpoint "%s" must be a path under base_uri.', $request['fixture'], $request['url']));
+                    }
                     $options = $request['options'];
                     $options['headers'] = (Arrays::stringMap($options['headers'] ?? null) ?? []) + $this->authenticator->headers($request['subject']);
                     $responses[$i] = $this->client->request($request['method'], ltrim($request['url'], '/'), $options);
@@ -309,8 +314,13 @@ final readonly class RestConnectionHandler implements ConnectionHandlerInterface
                 // Every response is read before failing: an unread error response throws the HTTP
                 // client's own exception when it is destroyed, which would hide this one.
                 foreach ($responses as $i => $response) {
-                    $status = $response->getStatusCode();
-                    $body = $response->getContent(false);
+                    try {
+                        $status = $response->getStatusCode();
+                        $body = $response->getContent(false);
+                    } catch (TransportExceptionInterface $e) {
+                        $error ??= new HandlerException(\sprintf('%s: %s %s failed: %s', $chunk[$i]['fixture'], $chunk[$i]['method'], $chunk[$i]['url'], $e->getMessage()), previous: $e);
+                        continue;
+                    }
                     if (401 === $status && 1 === $attempt) {
                         $retry[$i] = $chunk[$i];
                         continue;

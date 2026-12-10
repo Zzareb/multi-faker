@@ -7,8 +7,10 @@ namespace App\Tests\Integration;
 use App\Core\Config\EnvVarInterpolator;
 use App\Core\Config\WorkspaceLoader;
 use App\Core\Config\WriteMode;
+use App\Core\Event\BeforeWrite;
 use App\Core\Exception\GuardException;
 use App\Core\Exception\HandlerException;
+use App\Core\Exception\MultiFakerException;
 use App\Core\Fixture\FixtureLoader;
 use App\Core\Guard\EnvironmentGuard;
 use App\Core\Handler\HandlerRegistry;
@@ -28,6 +30,7 @@ use App\Ledger\DbalRunLedger;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -182,6 +185,44 @@ final class RunnerTest extends TestCase
         }
     }
 
+    public function testUpsertSetsDeferredFieldsOfExistingRowsAgain(): void
+    {
+        $this->createFeatureTables();
+        $this->crm->insert('employee', ['email' => 'employee2@x.test', 'manager_id' => 999]);
+
+        $report = $this->runner()->run(new RunRequest('features', 'test', mode: WriteMode::Upsert));
+
+        self::assertSame(['crm.employee' => 5], $report->deferred);
+        $ids = $this->crm->fetchFirstColumn('SELECT id FROM employee');
+        self::assertContains(
+            $this->crm->fetchOne("SELECT manager_id FROM employee WHERE email = 'employee2@x.test'"),
+            $ids,
+            'the upsert wrote null, so the deferred pass writes the value',
+        );
+    }
+
+    public function testBeforeWriteListenersCanAddColumns(): void
+    {
+        $this->createFeatureTables();
+        $this->crm->executeStatement('ALTER TABLE employee ADD COLUMN badge TEXT');
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(BeforeWrite::class, static function (BeforeWrite $event): void {
+            if ('crm.employee' !== $event->plan->entity) {
+                return;
+            }
+            foreach ($event->records as $j => $record) {
+                $event->records[$j]['badge'] = 'B-'.(\is_string($record['email'] ?? null) ? $record['email'] : '');
+            }
+        });
+        [$workspace, $handlers] = $this->workspace();
+        $expressionLanguage = new FixtureExpressionLanguage();
+        $runner = new Runner($workspace, new FixtureLoader(new ValueCompiler($expressionLanguage)), new Planner(), $handlers, new EnvironmentGuard(), $expressionLanguage, dispatcher: $dispatcher);
+
+        $runner->run(new RunRequest('features', 'test'));
+
+        self::assertSame('B-boss@x.test', $this->crm->fetchOne("SELECT badge FROM employee WHERE email = 'boss@x.test'"));
+    }
+
     public function testLookupsReadExistingData(): void
     {
         $this->createFeatureTables();
@@ -251,6 +292,33 @@ final class RunnerTest extends TestCase
         self::assertSame(['employee2@x.test'], $this->crm->fetchFirstColumn('SELECT email FROM employee'));
         self::assertEquals(1, $this->crm->fetchOne('SELECT COUNT(*) FROM customer'), 'looked-up data is not touched');
         self::assertSame(RunStatus::TornDown, $ledger->summary($report->runId)->status);
+    }
+
+    public function testATornDownRunCanNeitherBeResumedNorTornDownAgain(): void
+    {
+        $this->createFeatureTables(withNotes: false);
+        $ledger = $this->ledger();
+        try {
+            $this->runner($ledger)->run(new RunRequest('features', 'test'));
+            self::fail('billing.note has no table');
+        } catch (HandlerException) {
+        }
+        [$run] = $ledger->recent();
+        $this->teardownService($ledger)->run($run->id);
+        $this->billing->executeStatement('CREATE TABLE note (id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT UNIQUE, employee_email TEXT)');
+
+        foreach ([
+            fn (): mixed => $this->runner($ledger)->resume($run->id),
+            fn (): mixed => $this->teardownService($ledger)->run($run->id),
+        ] as $action) {
+            try {
+                $action();
+                self::fail('a torn down run is refused');
+            } catch (MultiFakerException $e) {
+                self::assertStringContainsString(\sprintf('Run "%s" was torn down', $run->id), $e->getMessage());
+            }
+        }
+        self::assertEquals(0, $this->billing->fetchOne('SELECT COUNT(*) FROM note'));
     }
 
     private function ledger(): DbalRunLedger

@@ -103,6 +103,14 @@ final class ValueCompilerTest extends TestCase
         self::assertEquals([new Dependency('crm.employee', '*', null)], $value->deferredDependencies());
     }
 
+    public function testDeferredOnlyOnATopLevelField(): void
+    {
+        $this->expectException(FixtureException::class);
+        $this->expectExceptionMessageIsOrContains('c.meta.manager: !deferred is only allowed on a field of the fixture, not inside a map or a list.');
+
+        $this->compiler->compile(['manager' => new TaggedValue('deferred', '@crm.employee.*')], 'c.meta');
+    }
+
     public function testUnknownTag(): void
     {
         $this->expectException(FixtureException::class);

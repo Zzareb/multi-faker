@@ -106,6 +106,8 @@ final readonly class GraphQlHandlerFactory implements HandlerFactoryInterface
             'headers' => ['Accept' => 'application/json'] + (Arrays::stringMap($options['headers']) ?? []),
             'timeout' => $timeout,
             'max_connect_duration' => \is_float($options['connect_timeout']) || \is_int($options['connect_timeout']) ? (float) $options['connect_timeout'] : 0,
+            // A redirect could lead to a host that allowed_hosts does not list.
+            'max_redirects' => 0,
             'verify_peer' => (bool) $options['verify_peer'],
             'verify_host' => (bool) $options['verify_peer'],
         ]);

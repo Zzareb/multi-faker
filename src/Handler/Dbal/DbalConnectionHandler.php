@@ -132,10 +132,11 @@ final readonly class DbalConnectionHandler implements ConnectionHandlerInterface
 
     public function find(EntityMapping $entity, StepMapping $step, array $criteria): ?array
     {
+        $columns = [...Arrays::stringMap($step->options['columns'] ?? null) ?? [], ...Arrays::stringMap($step->options['returning'] ?? null) ?? []];
         $where = [];
         $values = [];
         foreach ($criteria as $field => $value) {
-            $where[] = $this->connection->quoteSingleIdentifier($this->column($step, $field)).' = ?';
+            $where[] = $this->connection->quoteSingleIdentifier($columns[$field] ?? $field).' = ?';
             $values[] = $this->convert($value);
         }
         [$params, $types] = $this->bind($values);
@@ -153,7 +154,7 @@ final readonly class DbalConnectionHandler implements ConnectionHandlerInterface
         }
 
         // Columns back to field names.
-        $fields = array_flip(Arrays::stringMap($step->options['columns'] ?? null) ?? []);
+        $fields = array_flip($columns);
         $record = [];
         foreach ($rows[0] as $column => $value) {
             $record[$fields[$column] ?? $column] = \is_string($value) && 1 === preg_match('/^-?[1-9]\d{0,17}$|^0$/', $value) ? (int) $value : $value;

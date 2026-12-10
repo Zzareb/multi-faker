@@ -14,7 +14,9 @@ use App\Core\Util\Arrays;
 use App\Handler\Rest\Auth\Authenticator;
 use App\Handler\Rest\Capture;
 use App\Handler\Rest\CaptureMap;
+use Symfony\Component\JsonPath\Exception\ExceptionInterface as JsonPathException;
 use Symfony\Component\JsonPath\JsonCrawler;
+use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
@@ -192,8 +194,13 @@ final readonly class GraphQlConnectionHandler implements ConnectionHandlerInterf
                 // Every response is read before failing: an unread error response throws the HTTP
                 // client's own exception when it is destroyed, which would hide this one.
                 foreach ($responses as $i => $response) {
-                    $status = $response->getStatusCode();
-                    $body = $response->getContent(false);
+                    try {
+                        $status = $response->getStatusCode();
+                        $body = $response->getContent(false);
+                    } catch (TransportExceptionInterface $e) {
+                        $error ??= new HandlerException(\sprintf('%s: GraphQL request failed: %s', $items[$i]->fixtureId, $e->getMessage()), previous: $e);
+                        continue;
+                    }
                     if (401 === $status && 1 === $attempt) {
                         $retry[$i] = $chunk[$i];
                         continue;
@@ -202,7 +209,12 @@ final readonly class GraphQlConnectionHandler implements ConnectionHandlerInterf
                         $error ??= new HandlerException(\sprintf('%s: GraphQL endpoint returned HTTP %d: %s', $items[$i]->fixtureId, $status, mb_substr($body, 0, 500)));
                         continue;
                     }
-                    $errors = new JsonCrawler($body)->find('$.errors[*].message');
+                    try {
+                        $errors = new JsonCrawler($body)->find('$.errors[*].message');
+                    } catch (JsonPathException $e) {
+                        $error ??= new HandlerException(\sprintf('%s: GraphQL endpoint returned an invalid answer: %s', $items[$i]->fixtureId, mb_substr($body, 0, 500)), previous: $e);
+                        continue;
+                    }
                     if ([] !== $errors) {
                         $error ??= new HandlerException(\sprintf('%s: GraphQL errors: %s', $items[$i]->fixtureId, implode('; ', array_map(static fn (mixed $m): string => \is_scalar($m) ? (string) $m : 'unknown error', $errors))));
                         continue;

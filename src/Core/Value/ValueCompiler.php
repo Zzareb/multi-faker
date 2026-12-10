@@ -61,6 +61,10 @@ final readonly class ValueCompiler
             $items = [];
             foreach ($raw as $key => $item) {
                 $items[$key] = $this->compile($item, $context.'.'.$key);
+                // Only top-level fields are written again once every entity is written.
+                if ($items[$key] instanceof Deferred) {
+                    throw new FixtureException(\sprintf('%s.%s: !deferred is only allowed on a field of the fixture, not inside a map or a list.', $context, $key));
+                }
             }
 
             return new ArrayValue($items);

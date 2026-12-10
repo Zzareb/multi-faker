@@ -52,8 +52,11 @@ make load-test          # 100k customers + 100k billing accounts
 
 Web UI: `make up`, then open <http://localhost:8080>. Runs launched from the UI are processed by the
 `worker` container. Their page (`/runs/<id>`) shows the progress live, and has Resume and Tear down buttons.
+The UI has no authentication, and anyone who reaches it can load and delete data in the environments of the
+workspace. Compose publishes its ports on 127.0.0.1 only. Keep it that way, or put the UI behind an
+authenticating proxy. The Mercure keys in `compose.yaml` and `.env` are development values.
 
-CLI reference (`bin/console list multi-faker`):
+CLI reference (`bin/console list multi-faker`, and `bin/console make:connector --help`):
 
 | Command | Purpose |
 | --- | --- |
@@ -63,7 +66,7 @@ CLI reference (`bin/console list multi-faker`):
 | `multi-faker:runs [run]` | Recent runs, or the entities of one run |
 | `multi-faker:resume <run>` | Continue a failed run where it stopped |
 | `multi-faker:teardown <run>` | Delete what a run created, in reverse order |
-| `make:connector [app] [type]` | Create `apps/<app>.yaml` for a database (`dbal`), a REST or a GraphQL API, and add its connection to the environments. Asks for what the arguments do not say |
+| `make:connector <app> <type>` | Create `apps/<app>.yaml` for a database (`dbal`), a REST or a GraphQL API, and add its connection to the environments. Asks for the arguments and options that are not given (pass them all with `-n`) |
 
 Runs are recorded in the tool database (`DATABASE_URL`: SQLite in `var/` by default, PostgreSQL in Docker).
 
@@ -86,6 +89,7 @@ The full syntax is documented in [docs/workspace.md](docs/workspace.md).
 
 ## Documentation
 
+- [docs/glossary.md](docs/glossary.md): the terms used by multi-faker
 - [docs/workspace.md](docs/workspace.md): apps, environments, scenarios, fixture syntax, handlers
 - [docs/architecture.md](docs/architecture.md): how a run works, and the design decisions
 - [docs/roadmap.md](docs/roadmap.md): what is next

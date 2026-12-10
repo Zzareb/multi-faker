@@ -81,8 +81,26 @@ final class ScenarioController extends AbstractController
         }
 
         $seed = $request->request->getString('seed');
+        $dryRun = $request->request->getBoolean('dry_run');
+        // The ledger stores the seed in a 32-bit column.
+        if ('' !== $seed && (1 !== preg_match('/^\d{1,10}$/', $seed) || (int) $seed > 2147483647)) {
+            $this->addFlash('error', 'The seed must be a whole number from 0 to 2147483647.');
+
+            return $this->redirectToRoute('scenario_show', ['name' => $name, 'target' => $target]);
+        }
+        $seed = '' === $seed ? null : (int) $seed;
+
+        // Errors found here would otherwise only reach the worker log: the run is not recorded yet.
+        try {
+            $this->runner->prepare(new RunRequest($name, $target, $seed, dryRun: $dryRun));
+        } catch (MultiFakerException $e) {
+            $this->addFlash('error', $e->getMessage());
+
+            return $this->redirectToRoute('scenario_show', ['name' => $name, 'target' => $target]);
+        }
+
         $runId = Uuid::v7()->toRfc4122();
-        $bus->dispatch(new LoadScenario($name, $target, '' === $seed ? null : (int) $seed, null, $request->request->getBoolean('dry_run'), $runId));
+        $bus->dispatch(new LoadScenario($name, $target, $seed, null, $dryRun, $runId));
         $this->addFlash('success', \sprintf('Run of "%s" into "%s" queued.', $name, $target));
 
         return $this->redirectToRoute('run_show', ['id' => $runId]);

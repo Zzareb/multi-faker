@@ -27,6 +27,8 @@ interface RunLedger
      */
     public function request(string $runId): RunRequest;
 
+    public function status(string $runId): RunStatus;
+
     /**
      * @return array<string, EntityStatus> entity => status, in plan (write) order
      */

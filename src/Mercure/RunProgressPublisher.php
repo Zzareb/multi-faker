@@ -65,6 +65,7 @@ final class RunProgressPublisher
     #[AsEventListener]
     public function onRunStarted(RunStarted $event): void
     {
+        $this->hubDown = false;
         $this->runId = $event->runId;
         $this->scenario = $event->run->scenario->name;
         $this->environment = $event->run->environment->name;

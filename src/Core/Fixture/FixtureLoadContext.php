@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Fixture;
 
 use App\Core\Exception\FixtureException;
+use Symfony\Component\Yaml\Tag\TaggedValue;
 
 /**
  * State shared by the fixture files of one load: scenario parameters and fixture templates.
@@ -40,6 +41,9 @@ final class FixtureLoadContext
      */
     public function substitute(mixed $value, string $context): mixed
     {
+        if ($value instanceof TaggedValue) {
+            return new TaggedValue($value->getTag(), $this->substitute($value->getValue(), $context));
+        }
         if (\is_array($value)) {
             $result = [];
             foreach ($value as $key => $item) {

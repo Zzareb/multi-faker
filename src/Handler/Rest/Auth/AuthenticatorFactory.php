@@ -20,6 +20,8 @@ final readonly class AuthenticatorFactory
     public function __construct(
         #[Autowire(service: 'multi_faker.token_cache')]
         private ?CacheInterface $tokenCache = null,
+        #[Autowire(param: 'kernel.secret')]
+        private string $secret = '',
     ) {
     }
 
@@ -80,7 +82,7 @@ final readonly class AuthenticatorFactory
             $this->required($options, 'password', $connectionId);
         }
 
-        return new OidcAuthenticator($client, $grant, $options, $this->tokenCache);
+        return new OidcAuthenticator($client, $grant, $options, $this->tokenCache, $this->secret);
     }
 
     /**

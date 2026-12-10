@@ -130,6 +130,52 @@ final class RestConnectionHandlerTest extends TestCase
             self::assertContains($header, $create['headers']);
         }
         self::assertSame(3.0, $create['max_connect_duration']);
+        self::assertSame(0, $create['max_redirects'], 'a redirect could lead to a host that allowed_hosts does not list');
+        self::assertSame(0, $token['max_redirects']);
+    }
+
+    public function testAbsoluteEndpointsAreRefused(): void
+    {
+        $handler = $this->connect();
+        $registry = new HandlerRegistry([new RestHandlerFactory(new MockHttpClient())]);
+        $step = new StepMapping('iam.api', null, $registry->resolveStepOptions('rest', ['endpoint' => 'https://elsewhere.test/users'], 'test'));
+
+        $this->expectException(HandlerException::class);
+        $this->expectExceptionMessageIsOrContains('iam.user.alice: endpoint "https://elsewhere.test/users" must be a path under base_uri');
+
+        $handler->write($this->entity(), $step, WriteMode::Insert, [$this->item('alice', ['username' => 'alice'])]);
+    }
+
+    public function testADiscoveredTokenEndpointMustBeOnTheIssuerHost(): void
+    {
+        $client = new MockHttpClient(static fn (string $method, string $url): MockResponse => str_ends_with($url, '/.well-known/openid-configuration')
+            ? new JsonMockResponse(['token_endpoint' => 'https://login.elsewhere.test/token'])
+            : new MockResponse('', ['http_code' => 500]));
+        $handler = new HandlerRegistry([new RestHandlerFactory($client)])->connect(new ConnectionDefinition('iam', 'api', 'rest', [
+            'base_uri' => 'https://iam.test',
+            'auth' => ['type' => 'client_credentials', 'issuer' => 'https://sso.test/realms/x', 'client_id' => 'app', 'client_secret' => 'secret'],
+        ]));
+
+        $this->expectException(HandlerException::class);
+        $this->expectExceptionMessageIsOrContains('token endpoint on another host (login.elsewhere.test)');
+
+        $handler->write($this->entity(), $this->step(), WriteMode::Insert, [$this->item('alice', ['username' => 'alice'])]);
+    }
+
+    public function testATransportErrorInABatchKeepsItsFixture(): void
+    {
+        $client = new MockHttpClient(static fn (string $method, string $url, array $options): MockResponse => str_contains(\is_string($options['body'] ?? null) ? $options['body'] : '', 'alice')
+            ? new MockResponse('', ['error' => 'Connection reset'])
+            : new MockResponse('{"error":"exists"}', ['http_code' => 409]));
+        $handler = new HandlerRegistry([new RestHandlerFactory($client)])->connect(new ConnectionDefinition('iam', 'api', 'rest', ['base_uri' => 'https://iam.test']));
+
+        $this->expectException(HandlerException::class);
+        $this->expectExceptionMessageIsOrContains('iam.user.alice: POST /admin/users failed: Connection reset');
+
+        $handler->write($this->entity(), $this->step(), WriteMode::Insert, [
+            $this->item('alice', ['username' => 'alice']),
+            $this->item('bob', ['username' => 'bob']),
+        ]);
     }
 
     public function testRetriesIdempotentRequestsButNeverACreation(): void

@@ -11,6 +11,7 @@ use Symfony\Component\Console\Attribute\Argument;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Attribute\Option;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 #[AsCommand(
@@ -33,6 +34,7 @@ final readonly class TeardownCommand
     }
 
     public function __invoke(
+        InputInterface $input,
         SymfonyStyle $io,
         #[Argument('Run id (see mf:runs)')]
         string $run,
@@ -41,6 +43,11 @@ final readonly class TeardownCommand
     ): int {
         try {
             $summary = $this->ledger->summary($run);
+            if (!$force && !$input->isInteractive()) {
+                $io->error('Pass --force to delete without confirmation.');
+
+                return Command::FAILURE;
+            }
             if (!$force && !$io->confirm(\sprintf('Delete what run %s ("%s" into "%s") created?', $run, $summary->scenario, $summary->environment), false)) {
                 return Command::SUCCESS;
             }

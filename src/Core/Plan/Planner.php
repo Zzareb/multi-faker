@@ -32,6 +32,8 @@ final class Planner
         $resolved = [];
 
         foreach ($entities as $entity) {
+            // Indexes the keys, which reports a key defined twice: the ledger records fixtures by key.
+            $fixtures->keys($entity);
             $resolved[$entity] = $mappings($entity);
             $retained[$entity] = [$resolved[$entity]->identifier => true];
         }

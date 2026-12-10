@@ -113,6 +113,29 @@ final class MakeConnectorCommandTest extends TestCase
         self::assertSame(self::ENVIRONMENT, file_get_contents($this->directory.'/environments/local.yaml'), 'only the chosen environment changes');
     }
 
+    public function testTheDefaultEnvironmentsAreAllOfThem(): void
+    {
+        // phpunit.dist.xml hides warnings raised in vendor/, where the question helper renders the default.
+        $warnings = [];
+        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
+            $warnings[] = $message;
+
+            return true;
+        });
+        try {
+            $tester = $this->tester();
+            $tester->setInputs(['catalog', 'rest', '', 'none', '', '', '']);
+            $tester->execute([]);
+        } finally {
+            restore_error_handler();
+        }
+
+        self::assertSame([], $warnings);
+        $tester->assertCommandIsSuccessful();
+        self::assertStringContainsString('catalog.api:', (string) file_get_contents($this->directory.'/environments/ci.yaml'));
+        self::assertStringContainsString('catalog.api:', (string) file_get_contents($this->directory.'/environments/local.yaml'));
+    }
+
     public function testAsksForTheHeadersAndTheOauth2Options(): void
     {
         $tester = $this->tester();
@@ -150,6 +173,22 @@ final class MakeConnectorCommandTest extends TestCase
         self::assertStringContainsString('Unknown environment "staging"', $tester->getDisplay());
         self::assertFileDoesNotExist($this->directory.'/apps/billing.yaml');
         self::assertSame(self::ENVIRONMENT, file_get_contents($this->directory.'/environments/local.yaml'));
+    }
+
+    public function testWritesNothingWhenAFileCannotBeWritten(): void
+    {
+        $ci = (string) file_get_contents($this->directory.'/environments/ci.yaml');
+        chmod($this->directory.'/environments/local.yaml', 0o444);
+        $tester = $this->tester();
+
+        try {
+            self::assertSame(Command::FAILURE, $tester->execute(['app' => 'billing', 'type' => 'dbal'], ['interactive' => false]));
+        } finally {
+            chmod($this->directory.'/environments/local.yaml', 0o644);
+        }
+        self::assertStringContainsString('Cannot write environments/local.yaml', $tester->getDisplay(true));
+        self::assertFileDoesNotExist($this->directory.'/apps/billing.yaml');
+        self::assertSame($ci, file_get_contents($this->directory.'/environments/ci.yaml'));
     }
 
     public function testShowsTheEntryOfAnEnvironmentItCannotEdit(): void

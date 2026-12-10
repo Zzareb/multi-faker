@@ -71,7 +71,7 @@ final readonly class MakeConnectorCommand
         }
         $environments = $this->workspace->environmentNames();
         if ([] === $input->getOption('target') && [] !== $environments) {
-            $input->setOption('target', $io->choice('Environments to add the connection to (separate several with commas)', $environments, implode(',', $environments), true));
+            $input->setOption('target', $io->choice('Environments to add the connection to (separate several with commas)', $environments, implode(',', array_keys($environments)), true));
         }
     }
 
@@ -158,10 +158,24 @@ final readonly class MakeConnectorCommand
         }
 
         $appFile = \sprintf('%s/apps/%s.yaml', $root, $app);
+        $readOnly = array_filter(
+            [is_dir(\dirname($appFile)) ? \dirname($appFile) : $root, ...array_keys($changes)],
+            static fn (string $path): bool => !is_writable($path),
+        );
+        if ([] !== $readOnly) {
+            $io->error(array_map(static fn (string $path): string => \sprintf('Cannot write %s. Nothing was written.', substr($path, \strlen($root) + 1) ?: $path), $readOnly));
+
+            return Command::FAILURE;
+        }
+
         if (!is_dir(\dirname($appFile))) {
             mkdir(\dirname($appFile), 0o777, true);
         }
-        file_put_contents($appFile, $this->scaffolder->appFile($connector));
+        if (false === file_put_contents($appFile, $this->scaffolder->appFile($connector))) {
+            $io->error(\sprintf('Cannot write apps/%s.yaml. Nothing was written.', $app));
+
+            return Command::FAILURE;
+        }
         try {
             new WorkspaceLoader($root, $this->handlers)->app($app);
         } catch (MultiFakerException $e) {
@@ -170,8 +184,15 @@ final readonly class MakeConnectorCommand
 
             return Command::FAILURE;
         }
+        $written = ['apps/'.$app.'.yaml'];
         foreach ($changes as $file => $yaml) {
-            file_put_contents($file, $yaml);
+            if (false === file_put_contents($file, $yaml)) {
+                $io->error(\sprintf('Cannot write environments/%s. Already written: %s. Add this entry to its "connections" by hand:', basename($file), implode(', ', $written)));
+                $io->writeln($this->scaffolder->environmentEntry($connector));
+
+                return Command::FAILURE;
+            }
+            $written[] = 'environments/'.basename($file);
         }
 
         $io->success(\sprintf('Created apps/%s.yaml with connection "%s" (%s).', $app, $connector->id(), $type->value));

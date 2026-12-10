@@ -58,4 +58,26 @@ final class ScenarioControllerTest extends WebTestCase
         self::assertCount(1, $messages);
         self::assertEquals(new LoadScenario('demo', 'local', 12, null, true, substr($location, 6)), $messages[0]->getMessage());
     }
+
+    public function testAnInvalidRunIsRefusedBeforeItIsQueued(): void
+    {
+        $client = self::createClient();
+        foreach ([
+            ['seed' => 'abc', 'error' => 'The seed must be a whole number from 0 to 2147483647.'],
+            ['seed' => '99999999999', 'error' => 'The seed must be a whole number from 0 to 2147483647.'],
+            ['target' => 'nowhere', 'error' => 'Unknown environment "nowhere"'],
+        ] as $case) {
+            $crawler = $client->request('GET', '/scenarios/demo?target=local');
+            $values = $crawler->selectButton('Load into local')->form()->getPhpValues();
+            $client->request('POST', '/scenarios/demo/runs', [...$values, 'seed' => $case['seed'] ?? '', 'target' => $case['target'] ?? 'local'], [], ['HTTP_ORIGIN' => 'http://localhost']);
+
+            self::assertResponseRedirects();
+            $client->followRedirect();
+            self::assertSelectorTextContains('.flash.error', $case['error']);
+        }
+
+        $transport = self::getContainer()->get('messenger.transport.async');
+        self::assertInstanceOf(InMemoryTransport::class, $transport);
+        self::assertSame([], $transport->getSent());
+    }
 }
